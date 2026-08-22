@@ -1,0 +1,56 @@
+@import "leaflet/dist/leaflet.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom Telegram WebApp variables fallbacks when tested outside Telegram (Desktop browser) */
+:root {
+  --tg-theme-bg-color: #ffffff;
+  --tg-theme-text-color: #000000;
+  --tg-theme-hint-color: #707579;
+  --tg-theme-link-color: #2481cc;
+  --tg-theme-button-color: #2481cc;
+  --tg-theme-button-text-color: #ffffff;
+  --tg-theme-secondary-bg-color: #f4f4f5;
+  --tg-theme-header-bg-color: #ffffff;
+  --tg-theme-accent-text-color: #2481cc;
+  --tg-theme-destructive-text-color: #ff3b30;
+}
+
+/* Detect Dark Mode fallback if user prefers dark browser theme and no Telegram env is present */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tg-theme-bg-color: #17212b;
+    --tg-theme-text-color: #f5f5f5;
+    --tg-theme-hint-color: #708499;
+    --tg-theme-link-color: #5288c1;
+    --tg-theme-button-color: #5288c1;
+    --tg-theme-button-text-color: #ffffff;
+    --tg-theme-secondary-bg-color: #0e1621;
+    --tg-theme-header-bg-color: #17212b;
+    --tg-theme-accent-text-color: #5288c1;
+    --tg-theme-destructive-text-color: #ec3942;
+  }
+}
+
+/* Standard Telegram styles applied directly */
+body {
+  background-color: var(--tg-theme-bg-color);
+  color: var(--tg-theme-text-color);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Custom styles for smooth transitions */
+.btn-primary {
+  @apply w-full py-3 px-4 rounded-xl bg-tg-button text-tg-button-text font-semibold text-center select-none active:scale-[0.98] transition-transform duration-100 ease-out focus:outline-none disabled:opacity-50 disabled:pointer-events-none;
+}
+
+.btn-secondary {
+  @apply w-full py-3 px-4 rounded-xl bg-tg-secondary-bg text-tg-accent font-semibold text-center select-none active:scale-[0.98] transition-transform duration-100 ease-out focus:outline-none disabled:opacity-50 disabled:pointer-events-none;
+}
+
+.input-field {
+  @apply w-full px-4 py-3 bg-tg-secondary-bg text-tg-text rounded-xl border border-transparent focus:border-tg-link focus:outline-none transition-all placeholder:text-tg-hint placeholder:opacity-70;
+}

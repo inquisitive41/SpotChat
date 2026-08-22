@@ -1,0 +1,214 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  DELETED
+}
+
+enum LocationVisibility {
+  HIDDEN
+  APPROXIMATE
+  EXACT
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  FAKE_PROFILE
+  SCAM
+  INAPPROPRIATE_CONTENT
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  telegramId   BigInt        @unique
+  username     String?
+  firstName    String
+  lastName     String?
+  avatarUrl    String?
+  status       UserStatus    @default(ACTIVE)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  lastSeenAt   DateTime      @default(now())
+  
+  profile      Profile?
+  locations    Location[]
+  favorites    Favorite[]    @relation("UserFavorites")
+  favoritedBy  Favorite[]    @relation("TargetFavorites")
+  blocks       Block[]       @relation("UserBlocks")
+  blockedBy    Block[]       @relation("TargetBlocks")
+  reportsSent  Report[]      @relation("Reporter")
+  reportsRecv  Report[]      @relation("TargetReported")
+  
+  conversations ConversationParticipant[]
+  messages     Message[]
+}
+
+model Profile {
+  id                 Int                @id @default(autoincrement())
+  userId             Int                @unique
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName        String
+  bio                String?
+  birthDate          DateTime?
+  country            String?
+  city               String?
+  locationVisibility LocationVisibility @default(HIDDEN)
+  isVisible          Boolean            @default(true)
+  trackingEnabled    Boolean            @default(false)
+  trackingInterval   Int                @default(300)
+  trackingStartedAt  DateTime?
+  trackingStoppedAt  DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  
+  languages          ProfileLanguage[]
+  interests          ProfileInterest[]
+  goals              ProfileGoal[]
+}
+
+model Language {
+  id        Int               @id @default(autoincrement())
+  code      String            @unique // e.g. "en", "ru"
+  name      String            // e.g. "English", "Russian"
+  profiles  ProfileLanguage[]
+}
+
+model ProfileLanguage {
+  profileId  Int
+  languageId Int
+  profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  language   Language @relation(fields: [languageId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, languageId])
+}
+
+model Interest {
+  id        Int               @id @default(autoincrement())
+  name      String            @unique // e.g. "travel", "programming"
+  category  String            // e.g. "hobbies", "tech"
+  profiles  ProfileInterest[]
+}
+
+model ProfileInterest {
+  profileId  Int
+  interestId Int
+  profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  interest   Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, interestId])
+}
+
+model Goal {
+  id        Int           @id @default(autoincrement())
+  code      String        @unique // e.g. "friendship", "language_exchange"
+  name      String
+  profiles  ProfileGoal[]
+}
+
+model ProfileGoal {
+  profileId Int
+  goalId    Int
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  goal      Goal    @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, goalId])
+}
+
+model Location {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  latitude   Float
+  longitude  Float
+  accuracy   Float?
+  source     String?  // e.g. "GPS", "IP"
+  recordedAt DateTime @default(now())
+
+  // Note: Spatial column will be created using raw SQL migration because Prisma does not natively support PostGIS Geometry types yet.
+  @@index([userId])
+  @@index([recordedAt])
+}
+
+model Favorite {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  targetUserId Int
+  createdAt    DateTime @default(now())
+  user         User     @relation("UserFavorites", fields: [userId], references: [id], onDelete: Cascade)
+  targetUser   User     @relation("TargetFavorites", fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, targetUserId])
+}
+
+model Block {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  blockedUserId Int
+  createdAt     DateTime @default(now())
+  user          User     @relation("UserBlocks", fields: [userId], references: [id], onDelete: Cascade)
+  blockedUser   User     @relation("TargetBlocks", fields: [blockedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, blockedUserId])
+}
+
+model Report {
+  id           Int          @id @default(autoincrement())
+  reporterId   Int
+  targetUserId Int
+  reason       ReportReason
+  comment      String?
+  status       ReportStatus @default(PENDING)
+  createdAt    DateTime     @default(now())
+  
+  reporter     User         @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetUser   User         @relation("TargetReported", fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@index([reporterId])
+  @@index([targetUserId])
+}
+
+model Conversation {
+  id           Int                       @id @default(autoincrement())
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+  participants ConversationParticipant[]
+  messages     Message[]
+}
+
+model ConversationParticipant {
+  conversationId Int
+  userId         Int
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+}
+
+model Message {
+  id             Int          @id @default(autoincrement())
+  conversationId Int
+  senderId       Int
+  text           String
+  createdAt      DateTime     @default(now())
+  readAt         DateTime?
+  
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}

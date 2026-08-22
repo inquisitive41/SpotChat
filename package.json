@@ -1,0 +1,29 @@
+{
+  "name": "spot-chat",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "apps/api",
+    "packages/shared",
+    "packages/validation",
+    "packages/config"
+  ],
+  "scripts": {
+    "dev": "echo 'To start development servers, run: npm run dev:api (backend) and npm run dev:web (frontend) in separate terminals.'",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "dev:api": "npm run start:dev --workspace=apps/api",
+    "setup-db": "npx prisma@6.4.0 db push && node prisma/apply-postgis.js && npx prisma@6.4.0 db seed",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run typecheck --workspaces"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "prettier": "^3.2.5",
+    "eslint": "^8.56.0"
+  },
+  "prisma": {
+    "seed": "ts-node prisma/seed.ts"
+  }
+}

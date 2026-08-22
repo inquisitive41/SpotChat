@@ -1,0 +1,2157 @@
+# SPOT CHAT
+
+## Техническое задание на разработку Telegram Web App
+
+**Версия:** 1.0
+**Тип продукта:** Telegram Mini App / Web App
+**Рабочее название:** SPOT CHAT
+**Цель:** геосоциальная платформа для поиска и общения с людьми по местоположению, языку, интересам и цели общения.
+
+---
+
+# 1. КРИТИЧЕСКИЕ ПРАВИЛА ДЛЯ CURSOR AI
+
+Этот раздел является обязательным.
+
+## 1.1. Главный принцип разработки
+
+Cursor AI НЕ должен пытаться реализовать весь проект одним большим изменением.
+
+Разработка выполняется строго по модулям.
+
+Перед изменением кода Cursor должен:
+
+1. Изучить структуру существующего проекта.
+2. Определить, к какому модулю относится задача.
+3. Проверить существующие интерфейсы и типы.
+4. Не изменять несвязанные модули.
+5. Не удалять существующий рабочий функционал без явного указания.
+6. Не переименовывать публичные API, database tables, environment variables и компоненты без необходимости.
+7. Не создавать дублирующую реализацию уже существующей функции.
+8. Не устанавливать новые библиотеки, если задача может быть решена существующим стеком.
+9. Перед крупным изменением сначала сформировать краткий план.
+10. После изменения проверить TypeScript, lint и сборку.
+
+## 1.2. Source of Truth
+
+Главными источниками истины являются:
+
+* `PROJECT_SPEC.md`
+* `ARCHITECTURE.md`
+* `DATABASE.md`
+* `API.md`
+* существующий код проекта
+* `.env.example`
+
+Если описание в чате противоречит этим файлам, Cursor должен сначала сообщить о конфликте и НЕ менять архитектуру автоматически.
+
+## 1.3. Правило контекста
+
+Не загружать в контекст Cursor весь проект без необходимости.
+
+Каждая задача должна работать с минимальным набором файлов.
+
+Пример:
+
+Для изменения карты:
+
+* map components
+* location service
+* user location API
+* соответствующие database types
+
+Не требуется читать:
+
+* chat module
+* notification module
+* unrelated UI components
+* admin panel
+
+## 1.4. Запрет на «самостоятельную архитектуру»
+
+Cursor не должен:
+
+* самостоятельно менять стек;
+* самостоятельно менять ORM;
+* самостоятельно менять database provider;
+* самостоятельно добавлять микросервисы;
+* самостоятельно добавлять Redis;
+* самостоятельно добавлять Kafka;
+* самостоятельно добавлять WebSocket infrastructure;
+* самостоятельно добавлять платежную систему;
+* самостоятельно добавлять сложную recommendation system.
+
+Если новая технология действительно необходима, Cursor должен сначала описать необходимость.
+
+---
+
+# 2. КОНЦЕПЦИЯ ПРОДУКТА
+
+SPOT CHAT — Telegram Web App, позволяющий пользователю находить людей в разных странах и городах.
+
+Основная идея:
+
+> «Кто находится рядом со мной или в интересующем меня месте и открыт к общению?»
+
+Пользователь может:
+
+* войти через Telegram;
+* создать профиль;
+* указать языки;
+* указать интересы;
+* выбрать цели общения;
+* добровольно поделиться местоположением;
+* видеть пользователей на интерактивной карте;
+* искать людей по стране/городу;
+* фильтровать пользователей;
+* открывать профиль;
+* отправлять сообщение;
+* добавлять пользователя в избранное;
+* включать/выключать отображение себя на карте;
+* при отдельном согласии использовать tracking перемещений.
+
+---
+
+# 3. ЦЕЛЕВАЯ АУДИТОРИЯ
+
+Основные пользователи:
+
+1. Туристы.
+2. Digital nomads.
+3. Люди, живущие за границей.
+4. Экспаты.
+5. Студенты.
+6. Люди, переехавшие в другой город/страну.
+7. Люди, ищущие друзей.
+8. Люди, ищущие языковую практику.
+9. Люди, которым нужна помощь в путешествии.
+10. Пользователи, которым интересно знакомиться с людьми из других стран.
+
+---
+
+# 4. ОСНОВНЫЕ USER FLOW
+
+## Flow A — Первый вход
+
+Telegram User
+→ открывает Mini App
+→ Telegram передает init data
+→ backend валидирует Telegram authentication
+→ создается/находится пользователь
+→ onboarding
+→ создание профиля
+→ выбор языков
+→ выбор целей общения
+→ настройка приватности
+→ главная карта.
+
+## Flow B — Поиск людей
+
+Пользователь:
+
+1. Открывает карту.
+2. Видит доступных пользователей.
+3. Использует фильтры.
+4. Выбирает пользователя.
+5. Открывает профиль.
+6. Может начать общение.
+
+## Flow C — Location sharing
+
+Пользователь нажимает:
+
+`Share my location`
+
+Browser/Telegram запрашивает permission.
+
+После разрешения:
+
+GPS coordinates
+→ frontend
+→ backend
+→ сохранение последней позиции
+→ отображение на карте согласно privacy settings.
+
+## Flow D — Tracking
+
+Tracking является отдельной функцией.
+
+Пользователь должен явно включить:
+
+`Enable location tracking`
+
+Без этого постоянный сбор координат запрещен.
+
+Tracking можно отключить в любой момент.
+
+---
+
+# 5. ТЕХНОЛОГИЧЕСКИЙ СТЕК
+
+Использовать следующий стек.
+
+## Frontend
+
+* React
+* TypeScript
+* Vite
+* Tailwind CSS
+* React Router
+* TanStack Query
+* Zustand
+
+## Telegram
+
+* Telegram Mini Apps SDK / Telegram Web App API
+* Telegram authentication через init data
+
+## Backend
+
+* Node.js
+* TypeScript
+* NestJS
+
+## Database
+
+* PostgreSQL
+* PostGIS
+
+## ORM
+
+* Prisma
+
+## Map
+
+Использовать абстрактный map provider layer.
+
+Создать интерфейс:
+
+`MapProvider`
+
+Чтобы map provider можно было заменить без переписывания business logic.
+
+Первоначально выбрать production-ready provider с поддержкой:
+
+* world map;
+* markers;
+* clustering;
+* zoom;
+* geolocation;
+* mobile UI.
+
+API key хранить только в environment variables.
+
+## Infrastructure
+
+На первом этапе:
+
+* Frontend
+* Backend
+* PostgreSQL/PostGIS
+
+Не создавать микросервисную архитектуру.
+
+---
+
+# 6. АРХИТЕКТУРА
+
+Использовать модульную архитектуру.
+
+```text
+SPOT CHAT
+│
+├── frontend
+│   ├── auth
+│   ├── onboarding
+│   ├── profile
+│   ├── map
+│   ├── filters
+│   ├── users
+│   ├── chat
+│   ├── favorites
+│   ├── settings
+│   └── location
+│
+├── backend
+│   ├── auth
+│   ├── users
+│   ├── profiles
+│   ├── locations
+│   ├── discovery
+│   ├── filters
+│   ├── chats
+│   ├── favorites
+│   ├── privacy
+│   └── moderation
+│
+├── database
+│
+└── shared
+    ├── types
+    ├── constants
+    └── validation
+```
+
+---
+
+# 7. FRONTEND STRUCTURE
+
+Рекомендуемая структура:
+
+```text
+src/
+├── app/
+│   ├── router/
+│   ├── providers/
+│   └── store/
+│
+├── pages/
+│   ├── Home/
+│   ├── Map/
+│   ├── Profile/
+│   ├── UserProfile/
+│   ├── Chat/
+│   ├── Favorites/
+│   └── Settings/
+│
+├── features/
+│   ├── authentication/
+│   ├── onboarding/
+│   ├── location/
+│   ├── discovery/
+│   ├── filters/
+│   ├── chat/
+│   └── favorites/
+│
+├── components/
+│   ├── ui/
+│   ├── map/
+│   ├── profile/
+│   └── navigation/
+│
+├── api/
+├── hooks/
+├── lib/
+├── types/
+└── utils/
+```
+
+Не смешивать business logic с UI.
+
+---
+
+# 8. BACKEND STRUCTURE
+
+```text
+src/
+├── modules/
+│   ├── auth/
+│   ├── users/
+│   ├── profiles/
+│   ├── locations/
+│   ├── discovery/
+│   ├── chats/
+│   ├── favorites/
+│   ├── privacy/
+│   └── moderation/
+│
+├── common/
+│   ├── guards/
+│   ├── decorators/
+│   ├── filters/
+│   ├── interceptors/
+│   └── pipes/
+│
+├── database/
+├── config/
+└── main.ts
+```
+
+Каждый модуль должен иметь четкую ответственность.
+
+---
+
+# 9. АВТОРИЗАЦИЯ TELEGRAM
+
+Telegram является основным способом авторизации.
+
+Backend обязан самостоятельно валидировать Telegram init data.
+
+Нельзя доверять:
+
+* user ID;
+* username;
+* first name;
+* photo URL;
+* authentication state,
+
+если эти данные не подтверждены сервером через Telegram authentication mechanism.
+
+После успешной валидации:
+
+```text
+Telegram identity
+        ↓
+Backend verification
+        ↓
+Internal User
+        ↓
+Application session
+```
+
+Frontend не должен самостоятельно создавать authenticated session без backend verification.
+
+---
+
+# 10. USER MODEL
+
+Основные поля:
+
+```text
+User
+- id
+- telegramId
+- username
+- firstName
+- lastName
+- avatarUrl
+- createdAt
+- updatedAt
+- lastSeenAt
+- status
+```
+
+`telegramId` должен быть уникальным.
+
+---
+
+# 11. PROFILE MODEL
+
+```text
+Profile
+- id
+- userId
+- displayName
+- bio
+- birthDate
+- country
+- city
+- languages
+- interests
+- communicationGoals
+- avatar
+- isVisible
+- createdAt
+- updatedAt
+```
+
+Не показывать публично реальные персональные данные без необходимости.
+
+---
+
+# 12. ЯЗЫКИ
+
+Пользователь может выбрать несколько языков.
+
+Примеры:
+
+* Russian
+* English
+* Uzbek
+* Spanish
+* German
+* French
+* Turkish
+* Chinese
+* Arabic
+
+Языки должны храниться нормализованно.
+
+Рекомендуется:
+
+```text
+Language
+- id
+- code
+- name
+```
+
+Связь:
+
+```text
+User ↔ UserLanguage ↔ Language
+```
+
+---
+
+# 13. ЦЕЛИ ОБЩЕНИЯ
+
+Создать справочник:
+
+```text
+friendship
+dating
+travel
+language_exchange
+local_help
+business
+networking
+sports
+events
+other
+```
+
+Пользователь может выбрать несколько целей.
+
+---
+
+# 14. INTERESTS
+
+Создать справочник интересов.
+
+Примеры:
+
+* travel
+* music
+* movies
+* gaming
+* sport
+* programming
+* startups
+* photography
+* food
+* cars
+* books
+* hiking
+* nightlife
+* culture
+
+Пользователь может выбрать несколько.
+
+---
+
+# 15. GEOLOCATION
+
+Геолокация — одна из центральных функций продукта.
+
+Использовать PostGIS.
+
+Для пользователя хранить:
+
+```text
+Location
+- id
+- userId
+- latitude
+- longitude
+- accuracy
+- recordedAt
+- source
+```
+
+Для актуального местоположения использовать spatial point:
+
+```text
+POINT(longitude latitude)
+```
+
+SRID:
+
+`4326`
+
+---
+
+# 16. PRIVACY LOCATION
+
+По умолчанию пользователь НЕ должен быть публично видимым на карте.
+
+Настройки:
+
+```text
+locationVisibility:
+- hidden
+- approximate
+- exact
+```
+
+### hidden
+
+Пользователь не отображается.
+
+### approximate
+
+Показывается приблизительное местоположение.
+
+Например, координаты округляются/смещаются.
+
+### exact
+
+Показывается фактическая позиция в рамках разрешенной логики продукта.
+
+---
+
+# 17. LOCATION TRACKING
+
+Tracking является opt-in.
+
+Настройки:
+
+```text
+trackingEnabled
+trackingInterval
+trackingStartedAt
+trackingStoppedAt
+```
+
+Frontend использует browser geolocation API.
+
+При изменении позиции:
+
+```text
+GPS
+↓
+permission check
+↓
+location update
+↓
+backend validation
+↓
+PostGIS
+```
+
+Backend должен:
+
+* валидировать координаты;
+* ограничивать частоту обновлений;
+* предотвращать спам;
+* не принимать физически невозможные координаты;
+* контролировать размер payload.
+
+---
+
+# 18. HISTORY TRACKING
+
+Историю перемещений нельзя делать публичной по умолчанию.
+
+Tracking history является приватной информацией пользователя.
+
+На MVP:
+
+* хранить только последние необходимые точки;
+* не показывать историю другим пользователям;
+* предусмотреть удаление истории.
+
+---
+
+# 19. MAP
+
+Главный экран приложения — интерактивная карта.
+
+На карте отображаются:
+
+* пользователь;
+* другие пользователи;
+* количество людей в области;
+* clusters;
+* selected user;
+* user preview cards.
+
+Не загружать всех пользователей мира одним запросом.
+
+Использовать viewport-based discovery.
+
+Пример:
+
+```text
+GET /discovery/users
+```
+
+Parameters:
+
+```text
+north
+south
+east
+west
+zoom
+filters
+```
+
+Backend возвращает только пользователей в текущей области.
+
+---
+
+# 20. MAP CLUSTERING
+
+При большом количестве пользователей использовать clustering.
+
+Например:
+
+```text
+1 marker = 1 user
+20 users = cluster
+350 users = cluster
+```
+
+При увеличении zoom cluster раскрывается.
+
+Clustering должен происходить максимально эффективно.
+
+---
+
+# 21. DISCOVERY
+
+Основная логика поиска пользователей:
+
+```text
+Current viewport
++
+Location
++
+Privacy
++
+Language
++
+Country
++
+Goals
++
+Interests
++
+Online status
+```
+
+Backend возвращает только пользователей, соответствующих условиям.
+
+---
+
+# 22. FILTERS
+
+Обязательные фильтры:
+
+### Country
+
+Выбор страны.
+
+### City
+
+Выбор города.
+
+### Distance
+
+```text
+1 km
+5 km
+10 km
+25 km
+50 km
+100 km
+500 km
+```
+
+### Language
+
+Например:
+
+`Russian`
+
+### Goals
+
+Можно выбрать несколько.
+
+### Interests
+
+Можно выбрать несколько.
+
+### Online
+
+Показывать только активных пользователей.
+
+### Age
+
+Если функция знакомств включена.
+
+---
+
+# 23. DISCOVERY ALGORITHM MVP
+
+Не создавать сложный AI recommendation engine.
+
+На MVP использовать deterministic scoring.
+
+Пример:
+
+```text
++30 same city
++20 same country
++20 common language
++15 common goal
++10 common interests
++10 recently active
++5 nearby
+```
+
+Сумма используется только для сортировки.
+
+Все коэффициенты вынести в constants/config.
+
+---
+
+# 24. USER CARD
+
+Карточка пользователя:
+
+```text
+Avatar
+Name
+Age (если разрешено)
+Country
+City
+Languages
+Goals
+Interests
+Distance
+Online status
+```
+
+Кнопки:
+
+```text
+View profile
+Message
+Favorite
+```
+
+---
+
+# 25. USER PROFILE
+
+Публичный профиль содержит:
+
+* avatar;
+* display name;
+* bio;
+* languages;
+* interests;
+* communication goals;
+* country;
+* city;
+* approximate location;
+* online status.
+
+Не отображать:
+
+* точные координаты по умолчанию;
+* tracking history;
+* Telegram authentication data;
+* внутренний database ID;
+* технические данные.
+
+---
+
+# 26. CHAT
+
+Для MVP chat можно реализовать через backend API.
+
+Основные сущности:
+
+```text
+Conversation
+Message
+```
+
+Conversation:
+
+```text
+Conversation
+- id
+- createdAt
+- updatedAt
+```
+
+Participants:
+
+```text
+ConversationParticipant
+- conversationId
+- userId
+```
+
+Message:
+
+```text
+Message
+- id
+- conversationId
+- senderId
+- text
+- createdAt
+- readAt
+```
+
+---
+
+# 27. CHAT SECURITY
+
+Backend должен проверять:
+
+```text
+Is authenticated?
+↓
+Is user participant of conversation?
+↓
+Is conversation active?
+↓
+Validate message
+↓
+Save message
+```
+
+Пользователь не должен иметь возможность прочитать чужой conversation, изменив ID запроса.
+
+---
+
+# 28. FAVORITES
+
+Пользователь может добавить другого пользователя в избранное.
+
+```text
+Favorite
+- id
+- userId
+- targetUserId
+- createdAt
+```
+
+Constraint:
+
+```text
+UNIQUE(userId, targetUserId)
+```
+
+---
+
+# 29. BLOCK
+
+Обязательная функция безопасности.
+
+```text
+Block
+- id
+- userId
+- blockedUserId
+- createdAt
+```
+
+После block:
+
+* пользователь исчезает из discovery;
+* невозможно начать новый chat;
+* профиль недоступен;
+* location не отображается.
+
+---
+
+# 30. REPORT
+
+Пользователь может пожаловаться.
+
+Причины:
+
+```text
+spam
+harassment
+fake_profile
+scam
+inappropriate_content
+other
+```
+
+Модель:
+
+```text
+Report
+- id
+- reporterId
+- targetUserId
+- reason
+- comment
+- status
+- createdAt
+```
+
+---
+
+# 31. MODERATION
+
+MVP moderation должна включать:
+
+* block;
+* report;
+* basic rate limiting;
+* защита от массовых сообщений;
+* ограничение частоты location updates;
+* возможность скрытия профиля;
+* server-side validation.
+
+Admin panel можно реализовать отдельным модулем после MVP.
+
+---
+
+# 32. ONLINE STATUS
+
+Пользователь считается online, если:
+
+```text
+lastSeenAt <= configured threshold
+```
+
+Например:
+
+```text
+online < 5 minutes
+```
+
+Порог должен находиться в конфигурации.
+
+Не выполнять постоянный polling без необходимости.
+
+---
+
+# 33. NAVIGATION
+
+Основная нижняя навигация:
+
+```text
+Map
+Discover
+Chats
+Favorites
+Profile
+```
+
+На мобильном экране Telegram Mini App интерфейс должен быть optimized for one-hand usage.
+
+---
+
+# 34. HOME / MAP UX
+
+При запуске:
+
+```text
+Header
+    Search / Filters
+
+Map
+    User markers
+
+Bottom sheet
+    Nearby people
+```
+
+Пользователь может:
+
+* двигать карту;
+* менять zoom;
+* нажать на marker;
+* открыть карточку;
+* применить фильтры;
+* перейти к своему местоположению.
+
+---
+
+# 35. ONBOARDING
+
+Первый запуск:
+
+### Step 1
+
+Telegram profile.
+
+### Step 2
+
+Display name.
+
+### Step 3
+
+Bio.
+
+### Step 4
+
+Languages.
+
+### Step 5
+
+Interests.
+
+### Step 6
+
+Communication goals.
+
+### Step 7
+
+Country / city.
+
+### Step 8
+
+Location visibility.
+
+### Step 9
+
+Finish.
+
+Не заставлять пользователя включать геолокацию.
+
+---
+
+# 36. LOCATION PERMISSION UX
+
+Нельзя сразу бесконтрольно запрашивать GPS.
+
+Сначала объяснить:
+
+```text
+Why we need your location
+```
+
+После согласия:
+
+```text
+Share my location
+```
+
+Пользователь должен понимать:
+
+* зачем используется location;
+* кто ее видит;
+* можно ли отключить;
+* difference между approximate и exact.
+
+---
+
+# 37. API DESIGN
+
+API должен быть versioned.
+
+Base:
+
+```text
+/api/v1
+```
+
+Примеры:
+
+```text
+POST /api/v1/auth/telegram
+
+GET /api/v1/me
+
+PATCH /api/v1/me/profile
+
+GET /api/v1/discovery/users
+
+GET /api/v1/discovery/nearby
+
+PATCH /api/v1/me/location-settings
+
+POST /api/v1/me/location
+
+GET /api/v1/users/:id
+
+POST /api/v1/favorites/:userId
+
+DELETE /api/v1/favorites/:userId
+
+POST /api/v1/blocks/:userId
+
+DELETE /api/v1/blocks/:userId
+
+POST /api/v1/reports
+
+GET /api/v1/conversations
+
+POST /api/v1/conversations
+
+GET /api/v1/conversations/:id/messages
+
+POST /api/v1/conversations/:id/messages
+```
+
+---
+
+# 38. API VALIDATION
+
+Все входящие данные валидировать на backend.
+
+Нельзя доверять frontend validation.
+
+Использовать DTO/schema validation.
+
+Проверять:
+
+* types;
+* string length;
+* coordinates;
+* enum;
+* IDs;
+* pagination;
+* filters;
+* message size.
+
+---
+
+# 39. PAGINATION
+
+Все потенциально большие collections должны иметь pagination.
+
+Использовать cursor-based pagination там, где это необходимо.
+
+Не делать:
+
+```text
+SELECT * FROM users
+```
+
+без ограничений.
+
+---
+
+# 40. GEO QUERIES
+
+Для поиска пользователей рядом использовать PostGIS spatial queries.
+
+Пример логики:
+
+```text
+User location
+↓
+ST_DWithin
+↓
+distance
+↓
+privacy filter
+↓
+block filter
+↓
+profile visibility
+↓
+pagination
+```
+
+Distance вычислять на backend.
+
+---
+
+# 41. DATABASE INDEXES
+
+Обязательные индексы:
+
+```text
+User.telegramId
+User.lastSeenAt
+Profile.userId
+Location.userId
+Location.recordedAt
+Favorite(userId, targetUserId)
+Block(userId, blockedUserId)
+ConversationParticipant(conversationId, userId)
+Message(conversationId, createdAt)
+```
+
+Для location:
+
+использовать соответствующий PostGIS spatial index.
+
+---
+
+# 42. SECURITY
+
+Обязательно:
+
+* HTTPS;
+* secure authentication;
+* server-side Telegram verification;
+* rate limiting;
+* input validation;
+* authorization guards;
+* CORS configuration;
+* secure cookies/token strategy;
+* protection against IDOR;
+* protection against mass assignment;
+* SQL injection protection через ORM;
+* XSS protection;
+* message length limits;
+* location update rate limits.
+
+---
+
+# 43. PRIVACY
+
+Location — sensitive data.
+
+Правила:
+
+1. Location sharing исключительно opt-in.
+2. Exact location не является default.
+3. Tracking выключен по умолчанию.
+4. Tracking history не публична.
+5. Пользователь может удалить location history.
+6. Пользователь может скрыть профиль.
+7. Пользователь может удалить аккаунт.
+8. Block должен немедленно влиять на discovery.
+
+---
+
+# 44. ACCOUNT DELETION
+
+Настройки:
+
+```text
+Delete account
+```
+
+После подтверждения:
+
+* профиль становится недоступен;
+* locations удаляются;
+* tracking history удаляется;
+* favorites пользователя удаляются;
+* blocks удаляются;
+* связанные персональные данные удаляются согласно retention policy.
+
+Перед удалением показать confirmation.
+
+---
+
+# 45. ERROR HANDLING
+
+Frontend не должен показывать технические ошибки пользователю.
+
+Backend возвращает структурированные ошибки.
+
+Пример:
+
+```json
+{
+  "code": "LOCATION_PERMISSION_REQUIRED",
+  "message": "Location permission is required for this action."
+}
+```
+
+Использовать стабильные error codes.
+
+---
+
+# 46. LOADING STATES
+
+Каждый async экран должен иметь:
+
+* loading;
+* success;
+* empty;
+* error.
+
+Пример Discovery:
+
+```text
+Loading users...
+No users found.
+Unable to load users.
+```
+
+Не оставлять пустые белые экраны.
+
+---
+
+# 47. EMPTY STATES
+
+Примеры:
+
+```text
+No people nearby.
+
+Try increasing your search radius.
+```
+
+или:
+
+```text
+No users match your filters.
+
+Try changing language or communication goal.
+```
+
+---
+
+# 48. RESPONSIVE DESIGN
+
+Основная платформа:
+
+Mobile Telegram Mini App.
+
+Поддержать:
+
+* iOS;
+* Android;
+* desktop Telegram.
+
+Mobile-first.
+
+Минимальная ширина интерфейса:
+
+320px.
+
+Не использовать desktop-only interactions.
+
+---
+
+# 49. TELEGRAM UI INTEGRATION
+
+Использовать Telegram theme variables.
+
+Поддержать:
+
+* light theme;
+* dark theme;
+* Telegram background;
+* Telegram text colors;
+* Telegram secondary colors.
+
+Не создавать полностью отдельную визуальную систему, конфликтующую с Telegram UI.
+
+---
+
+# 50. PERFORMANCE
+
+Целевые требования:
+
+* быстрый initial load;
+* lazy loading страниц;
+* lazy loading map features;
+* debounce фильтров;
+* marker clustering;
+* pagination;
+* минимизация network requests;
+* caching через TanStack Query.
+
+Не делать location update каждую секунду.
+
+---
+
+# 51. REAL-TIME
+
+Не добавлять WebSocket на первом этапе без необходимости.
+
+MVP chat может использовать polling или другой простой механизм.
+
+Архитектура должна позволять позже заменить transport на WebSocket.
+
+Интерфейс frontend не должен зависеть от конкретного transport.
+
+---
+
+# 52. CONFIGURATION
+
+Все environment-specific параметры хранить в environment variables.
+
+Примеры:
+
+```text
+DATABASE_URL
+TELEGRAM_BOT_TOKEN
+SESSION_SECRET
+MAP_PROVIDER
+MAP_API_KEY
+CORS_ORIGIN
+LOCATION_UPDATE_INTERVAL
+ONLINE_THRESHOLD
+```
+
+Создать:
+
+```text
+.env.example
+```
+
+Никогда не коммитить реальные secrets.
+
+---
+
+# 53. LOGGING
+
+Backend logging должен включать:
+
+* request ID;
+* HTTP method;
+* endpoint;
+* response status;
+* execution time;
+* error code.
+
+Не логировать:
+
+* Telegram authentication secrets;
+* access tokens;
+* exact location без необходимости;
+* private messages;
+* passwords/secrets.
+
+---
+
+# 54. TESTING
+
+Минимум:
+
+## Unit tests
+
+* Telegram auth validation;
+* distance calculation;
+* discovery filters;
+* privacy logic;
+* block logic;
+* favorite logic.
+
+## Integration tests
+
+* auth;
+* profile;
+* location;
+* discovery;
+* chat;
+* block/report.
+
+## E2E
+
+Основной flow:
+
+```text
+Telegram auth
+→ onboarding
+→ location permission
+→ map
+→ filter
+→ user profile
+→ chat
+```
+
+---
+
+# 55. DEFINITION OF DONE
+
+Feature считается готовой только если:
+
+* TypeScript проходит;
+* lint проходит;
+* tests проходят;
+* нет console errors;
+* API validation работает;
+* authorization проверяется backend;
+* loading state существует;
+* error state существует;
+* mobile UI проверен;
+* dark/light Telegram theme проверены;
+* нет hardcoded secrets;
+* нет TODO вместо необходимой реализации;
+* код соответствует существующей архитектуре.
+
+---
+
+# 56. MVP SCOPE
+
+В первую версию обязательно входят:
+
+### Authentication
+
+* Telegram login;
+* session.
+
+### Profile
+
+* avatar;
+* name;
+* bio;
+* languages;
+* interests;
+* goals.
+
+### Map
+
+* world map;
+* current location;
+* nearby users;
+* markers;
+* clustering.
+
+### Discovery
+
+* country;
+* city;
+* language;
+* distance;
+* goals;
+* interests;
+* online.
+
+### Privacy
+
+* hidden;
+* approximate;
+* exact;
+* tracking on/off.
+
+### Social
+
+* profile;
+* favorites;
+* block;
+* report.
+
+### Chat
+
+* conversations;
+* messages.
+
+---
+
+# 57. НЕ ВХОДИТ В MVP
+
+Не реализовывать без отдельной задачи:
+
+* payments;
+* subscriptions;
+* premium;
+* AI matching;
+* video calls;
+* voice calls;
+* stories;
+* reels;
+* public feed;
+* groups;
+* events marketplace;
+* advertising;
+* cryptocurrency;
+* NFT;
+* complex recommendation AI;
+* microservices;
+* Kubernetes;
+* Kafka;
+* Elasticsearch.
+
+Это сознательное ограничение MVP.
+
+---
+
+# 58. РЕКОМЕНДУЕМАЯ СТРУКТУРА REPOSITORY
+
+```text
+spot-chat/
+│
+├── apps/
+│   ├── web/
+│   └── api/
+│
+├── packages/
+│   ├── shared/
+│   ├── validation/
+│   └── config/
+│
+├── prisma/
+│   ├── schema.prisma
+│   └── migrations/
+│
+├── docs/
+│   ├── PROJECT_SPEC.md
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE.md
+│   ├── API.md
+│   └── DEVELOPMENT.md
+│
+├── .env.example
+├── package.json
+└── README.md
+```
+
+---
+
+# 59. DEVELOPMENT PHASES
+
+Cursor должен реализовывать проект в следующем порядке.
+
+## Phase 1 — Foundation
+
+* repository;
+* monorepo structure;
+* frontend;
+* backend;
+* PostgreSQL;
+* Prisma;
+* shared types;
+* environment config;
+* lint;
+* formatting;
+* testing.
+
+## Phase 2 — Telegram Auth
+
+* Telegram bot configuration;
+* init data validation;
+* backend authentication;
+* session;
+* current user endpoint.
+
+## Phase 3 — Profile
+
+* profile database;
+* onboarding;
+* languages;
+* interests;
+* goals;
+* profile editing.
+
+## Phase 4 — Location
+
+* permission UI;
+* location endpoint;
+* PostGIS;
+* privacy settings;
+* approximate location.
+
+## Phase 5 — Map
+
+* map provider;
+* markers;
+* clustering;
+* viewport discovery;
+* current location.
+
+## Phase 6 — Discovery
+
+* filters;
+* distance;
+* language;
+* goals;
+* interests;
+* ranking.
+
+## Phase 7 — Social
+
+* favorites;
+* block;
+* report.
+
+## Phase 8 — Chat
+
+* conversations;
+* messages;
+* unread count;
+* basic realtime/polling.
+
+## Phase 9 — Tracking
+
+* opt-in tracking;
+* update frequency;
+* history;
+* deletion.
+
+## Phase 10 — Hardening
+
+* security;
+* rate limiting;
+* tests;
+* performance;
+* mobile QA;
+* Telegram themes;
+* error handling.
+
+---
+
+# 60. CURSOR WORK PROTOCOL
+
+Каждая задача в Cursor должна выполняться следующим циклом:
+
+```text
+1. READ relevant specification
+        ↓
+2. INSPECT existing implementation
+        ↓
+3. IDENTIFY affected files
+        ↓
+4. CREATE implementation plan
+        ↓
+5. IMPLEMENT smallest safe change
+        ↓
+6. RUN typecheck
+        ↓
+7. RUN lint
+        ↓
+8. RUN relevant tests
+        ↓
+9. REVIEW changed files
+        ↓
+10. REPORT result
+```
+
+Cursor не должен делать массовый refactoring во время реализации отдельной feature.
+
+---
+
+# 61. ФОРМАТ ЗАДАЧ ДЛЯ CURSOR
+
+Каждая новая задача должна быть сформулирована примерно так:
+
+```text
+TASK
+
+Feature:
+[название feature]
+
+Goal:
+[что должно появиться]
+
+Allowed scope:
+[какие модули можно изменять]
+
+Do not modify:
+[какие модули нельзя трогать]
+
+Requirements:
+1. ...
+2. ...
+3. ...
+
+Acceptance criteria:
+1. ...
+2. ...
+3. ...
+
+Validation:
+- typecheck
+- lint
+- tests
+```
+
+---
+
+# 62. CURSOR RULES
+
+Создать файл:
+
+```text
+.cursor/rules/spot-chat.mdc
+```
+
+В нем зафиксировать:
+
+```text
+You are working on SPOT CHAT, a Telegram Mini App.
+
+PROJECT RULES:
+
+1. Follow PROJECT_SPEC.md as the primary product specification.
+2. Follow ARCHITECTURE.md for architecture decisions.
+3. Do not redesign architecture without explicit approval.
+4. Do not introduce new technologies without justification.
+5. Do not modify unrelated modules.
+6. Do not delete working functionality.
+7. Do not create duplicate services, components, hooks or utilities.
+8. Reuse existing abstractions.
+9. Keep business logic outside UI components.
+10. Validate all input on the backend.
+11. Never trust Telegram user data supplied by the client without server-side verification.
+12. Location data is sensitive and must follow privacy settings.
+13. Tracking is opt-in.
+14. Exact location must never be exposed unless explicitly allowed by product rules.
+15. Always implement loading, empty and error states.
+16. Use TypeScript strict typing.
+17. Do not use any unless technically justified.
+18. Do not hardcode secrets.
+19. Use environment variables for configuration.
+20. Use API version /api/v1.
+21. Use PostGIS for geospatial queries.
+22. Do not fetch all users for map rendering.
+23. Use viewport-based discovery and pagination.
+24. Use clustering for map markers.
+25. Do not add microservices for MVP.
+26. Do not add WebSockets unless explicitly requested.
+27. Before changing code, inspect the relevant existing implementation.
+28. After changes, run typecheck, lint and relevant tests.
+29. If requirements conflict, stop and report the conflict instead of guessing.
+30. Prefer the smallest correct implementation over a large refactor.
+```
+
+---
+
+# 63. DATABASE PRINCIPLES
+
+Database schema должна проектироваться с учетом:
+
+* PostgreSQL;
+* PostGIS;
+* referential integrity;
+* unique constraints;
+* indexes;
+* cascade rules;
+* privacy;
+* deletion;
+* scalability.
+
+Нельзя хранить массивы там, где для них необходима нормализованная relation.
+
+Для языков, интересов и goals использовать справочники и many-to-many relations.
+
+---
+
+# 64. GEO DATA PRINCIPLES
+
+Для геоданных:
+
+```text
+latitude
+longitude
+accuracy
+recordedAt
+source
+```
+
+Exact coordinates должны быть защищены.
+
+Публичная discovery-система должна работать через privacy-aware representation.
+
+Backend обязан решить, какие координаты можно отдавать клиенту.
+
+Frontend никогда не должен самостоятельно решать:
+
+```text
+"можно ли показать exact location"
+```
+
+Это server-side business rule.
+
+---
+
+# 65. ABUSE PREVENTION
+
+Предусмотреть ограничения:
+
+```text
+location updates / minute
+messages / minute
+profile changes / minute
+reports / minute
+discovery requests / minute
+```
+
+Rate limits должны быть configurable.
+
+---
+
+# 66. API RESPONSE FORMAT
+
+Использовать единый формат.
+
+Success:
+
+```json
+{
+  "data": {}
+}
+```
+
+Paginated:
+
+```json
+{
+  "data": [],
+  "meta": {
+    "nextCursor": null
+  }
+}
+```
+
+Error:
+
+```json
+{
+  "error": {
+    "code": "SOME_ERROR",
+    "message": "Human readable message"
+  }
+}
+```
+
+---
+
+# 67. OBSERVABILITY
+
+Подготовить архитектуру для будущего подключения:
+
+* Sentry;
+* metrics;
+* structured logs;
+* tracing.
+
+Не добавлять тяжелую observability infrastructure в MVP без необходимости.
+
+---
+
+# 68. FUTURE FEATURES
+
+Архитектура должна позволять позже добавить:
+
+* premium;
+* subscriptions;
+* advanced matching;
+* events;
+* groups;
+* travel mode;
+* temporary location;
+* disappearing location;
+* voice chat;
+* video chat;
+* AI recommendations;
+* verified profiles;
+* business profiles;
+* local guides;
+* city communities.
+
+Но эти функции не должны попадать в MVP автоматически.
+
+---
+
+# 69. КЛЮЧЕВАЯ БИЗНЕС-ЛОГИКА
+
+Основной product loop:
+
+```text
+Telegram
+   ↓
+Profile
+   ↓
+Location
+   ↓
+Map
+   ↓
+Discover people
+   ↓
+Filter
+   ↓
+Profile
+   ↓
+Chat
+   ↓
+Connection
+```
+
+Главная ценность SPOT CHAT:
+
+> Пользователь должен максимально быстро увидеть релевантных людей в нужном месте и понять, почему с ними стоит познакомиться.
+
+---
+
+# 70. ОСНОВНОЙ UX-ПРИНЦИП
+
+Пользователь не должен сначала заполнять длинную анкету.
+
+Минимальный onboarding:
+
+```text
+Name
++
+Language
++
+Goal
++
+Location preference
+```
+
+Остальное можно заполнить позже.
+
+---
+
+# 71. ACCEPTANCE CRITERIA MVP
+
+MVP считается успешно реализованным, если новый пользователь может:
+
+1. Открыть SPOT CHAT внутри Telegram.
+2. Успешно авторизоваться через Telegram.
+3. Создать профиль.
+4. Выбрать языки.
+5. Выбрать интересы.
+6. Выбрать цели общения.
+7. Разрешить или запретить location.
+8. Выбрать privacy mode.
+9. Открыть карту.
+10. Увидеть доступных пользователей.
+11. Использовать фильтр по языку.
+12. Использовать фильтр по стране.
+13. Использовать distance filter.
+14. Открыть профиль другого пользователя.
+15. Добавить пользователя в favorites.
+16. Заблокировать пользователя.
+17. Пожаловаться на пользователя.
+18. Начать conversation.
+19. Отправить сообщение.
+20. Отключить отображение своей location.
+21. Включить tracking только после явного согласия.
+22. Остановить tracking.
+23. Удалить аккаунт.
+
+---
+
+# 72. ФИНАЛЬНОЕ ПРАВИЛО ДЛЯ CURSOR
+
+НЕ ПЫТАЙСЯ ПОСТРОИТЬ ВЕСЬ SPOT CHAT ЗА ОДИН ЗАПРОС.
+
+Проект необходимо создавать последовательно.
+
+Каждая feature должна быть:
+
+```text
+specified
+→ implemented
+→ tested
+→ reviewed
+→ accepted
+```
+
+После завершения одной feature Cursor должен остановиться и ждать следующую задачу.
+
+Если существует неоднозначность, конфликт требований или отсутствие необходимого архитектурного решения — НЕ угадывать.
+
+Вместо этого сообщить:
+
+```text
+CONFLICT DETECTED
+
+Problem:
+...
+
+Existing rule:
+...
+
+Requested behavior:
+...
+
+Recommended solution:
+...
+```
+
+и ожидать решения.
+
+Главный приоритет:
+
+```text
+Correctness
+>
+Security
+>
+Privacy
+>
+Maintainability
+>
+Performance
+>
+Feature speed
+```
+
+SPOT CHAT должен строиться как production-ready Telegram Web App, а не как одноразовый prototype.
