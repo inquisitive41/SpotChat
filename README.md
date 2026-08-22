@@ -1,4 +1,9 @@
+<p align="center">
+  <img src="./logo.jpg" width="120" height="120" style="border-radius: 24px;" alt="SPOT CHAT Logo" />
+</p>
+
 # SPOT CHAT (Telegram Mini App)
+
 
 Геосоциальная платформа для поиска и общения с людьми поблизости, странам, интересам и целям общения непосредственно внутри Telegram.
 
