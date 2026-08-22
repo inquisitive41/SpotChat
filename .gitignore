@@ -17,6 +17,7 @@ yarn-error.log*
 # IDE and OS files
 .idea/
 .vscode/
+.cursor/
 *.suo
 *.ntvsca*
 *.njsproj

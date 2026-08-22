@@ -122,7 +122,7 @@ export default function Onboarding() {
       <div>
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center space-x-2">
-            <img src="/logo.jpg" alt="Logo" className="w-6 h-6 rounded-lg object-cover" />
+            <img src="/logo.png" alt="Logo" className="w-6 h-6 object-contain" />
             <span className="text-sm font-bold text-tg-text">SPOT CHAT</span>
           </div>
           <span className="text-sm font-bold text-tg-accent">

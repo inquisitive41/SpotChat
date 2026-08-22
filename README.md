@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./logo.jpg" width="120" height="120" style="border-radius: 24px;" alt="SPOT CHAT Logo" />
+  <img src="./logo.png" width="120" height="120" alt="SPOT CHAT Logo" />
 </p>
 
 # SPOT CHAT (Telegram Mini App)
