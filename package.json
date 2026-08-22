@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "echo 'To start development servers, run: npm run dev:api (backend) and npm run dev:web (frontend) in separate terminals.'",
     "dev:web": "npm run dev --workspace=apps/web",
-    "dev:api": "npm run start:dev --workspace=apps/api",
+    "dev:api": "uvicorn app.main:app --reload --port 3000 --app-dir apps/api",
     "setup-db": "npx prisma@6.4.0 db push && node prisma/apply-postgis.js && npx prisma@6.4.0 db seed",
     "build": "npm run build --workspaces",
     "lint": "npm run lint --workspaces",

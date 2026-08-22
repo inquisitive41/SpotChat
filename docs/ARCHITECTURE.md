@@ -8,12 +8,10 @@
 spot-chat/
 ├── apps/
 │   ├── web/        # Frontend: React, Vite, TS, Tailwind, Zustand, TanStack Query
-│   └── api/        # Backend: NestJS, TypeScript, Prisma
+│   └── api/        # Backend: Python, FastAPI, SQLAlchemy, GeoAlchemy2, Uvicorn
 ├── packages/
-│   ├── shared/     # Общие TypeScript интерфейсы и константы
-│   ├── validation/ # Схемы валидации (Zod/class-validator) для API и Frontend
-│   └── config/     # Общие конфиги (TS, ESLint, Prettier)
-├── prisma/         # Prisma ORM конфигурация базы данных
+│   └── config/     # Общие конфиги (TS)
+├── prisma/         # Prisma ORM (для миграций БД и сидирования)
 └── docs/           # Документация проекта
 ```
 
@@ -21,20 +19,19 @@ spot-chat/
 Frontend реализуется по модульному принципу:
 * **`src/app/`**: Инициализация приложения, роутинг (React Router v6), провайдеры контекстов (TanStack Query, Zustand).
 * **`src/pages/`**: Страницы приложения (`Map`, `Discover`, `Profile`, `Chat`, `Favorites`, `Settings`).
-* **`src/features/`**: Изолированная бизнес-логика (например, `authentication`, `location`, `discovery`, `chat`).
-* **`src/components/ui/`**: Глупые (Stateless) презентационные компоненты.
-* **`src/api/`**: API-клиент (настроенный Axios / Fetch) для общения с бэкендом.
+* **`src/components/`**: UI и навигационные элементы.
+* **`src/store/`**: Сторы состояния авторизации (Zustand).
 
 Дизайн ориентирован на мобильные устройства (**Mobile-First**) и нативные стили Telegram (использует переменные темы Telegram CSS `var(--tg-theme-...)`).
 
 ## 3. Слой Backend (`apps/api`)
-NestJS бэкенд структурирован по модулям:
-* **`AuthModule`**: Авторизация через Telegram.
-* **`UsersModule` & `ProfilesModule`**: Управление пользователями и анкетами.
-* **`LocationsModule`**: Работа с геолокацией, валидация координат, логика PostGIS.
-* **`DiscoveryModule`**: Поиск людей в области видимости с учетом фильтров и конфигурируемого скоринга.
-* **`ChatsModule`**: Переписки и сообщения.
-* **`FavoritesModule` / `ModerationModule`**: Избранное, черные списки, жалобы.
+FastAPI бэкенд структурирован следующим образом:
+* **`app/core/`**: Защита токенов, Telegram HMAC валидация, JWTBearer зависимости.
+* **`app/database/`**: Подключение к Postgres с автоматическим маппингом асинхронного драйвера.
+* **`app/models/`**: SQLAlchemy декларативные модели данных.
+* **`app/schemas/`**: Pydantic v2 входные схемы валидации данных.
+* **`app/services/`**: Тяжелая бизнес-логика (Match Score, сдвиг координат, проверка взаимных блокировок).
+* **`app/routers/`**: Контроллеры роутов (auth, profiles, locations, discovery, social, chats).
 
 ## 4. Абстракция Карт (`MapProvider`)
 Бизнес-логика карт изолирована. Frontend взаимодействует с интерфейсом:

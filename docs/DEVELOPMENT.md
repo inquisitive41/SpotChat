@@ -37,8 +37,12 @@ npx prisma migrate dev
   ```bash
   npm run dev:web
   ```
-* **Запуск только бэкенда (NestJS):**
+* **Запуск только бэкенда (FastAPI):**
   ```bash
+  # 1. Установите Python-зависимости (при первом запуске)
+  pip install -r apps/api/requirements.txt
+  
+  # 2. Запустите бэкенд
   npm run dev:api
   ```
 
@@ -46,12 +50,11 @@ npx prisma migrate dev
 
 ## 3. Стандарты качества кода
 
-Перед коммитом обязательно запустите проверку типов и линтинг:
+Перед коммитом обязательно запустите проверку типов и линтинг для фронтенда:
 ```bash
 npm run typecheck
-npm run lint
 ```
 
 Все новые фичи должны покрываться тестами:
-* Бэкенд: Unit/Integration тесты на NestJS (`npm run test` / `npm run test:e2e`).
+* Бэкенд: Unit/Integration тесты на FastAPI (`pytest apps/api/tests/`).
 * Фронтенд: Компонентные и E2E тесты.

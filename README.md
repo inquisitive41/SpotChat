@@ -10,7 +10,7 @@
 ## Стек технологий
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS, Zustand, TanStack Query, React Router
-- **Backend:** NestJS, TypeScript, Prisma ORM
+- **Backend:** Python, FastAPI, SQLAlchemy, GeoAlchemy2, Uvicorn
 - **Database:** PostgreSQL + PostGIS (геопространственные индексы)
 - **Telegram SDK:** Telegram Mini Apps API
 
