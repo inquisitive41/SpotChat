@@ -1,21 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import FilterButton from '../../components/filters/FilterButton.js';
+import FilterDrawer from '../../components/filters/FilterDrawer.js';
 import VisibilityNotice from '../../components/profile/VisibilityNotice.js';
 import { useStartChat } from '../../hooks/useStartChat.js';
+import { toQueryParams, useFiltersStore } from '../../store/filters.store.js';
 import { useLocationStore } from '../../store/location.store.js';
-import { useNativeBack } from '../../hooks/useNativeBack.js';
 import { useAuthStore } from '../../store/auth.store.js';
 import {
   Compass,
   MapPin,
-  SlidersHorizontal,
   MessageCircle,
   Heart,
-  X,
   Languages,
   Sparkles,
   Target,
-  Check,
 } from 'lucide-react';
 
 interface NearbyUser {
@@ -38,11 +37,6 @@ interface NearbyUser {
   goals: { id: number; name: string }[];
 }
 
-interface CatalogItem {
-  id: number;
-  name: string;
-}
-
 export default function Discover() {
   const { startChat, isStartingChat } = useStartChat();
   const { coords, error: gpsError, isChecked, requestPermission } = useLocationStore();
@@ -55,36 +49,7 @@ export default function Discover() {
 
   // Filters State
   const [showFilters, setShowFilters] = useState(false);
-  useNativeBack(showFilters ? () => setShowFilters(false) : null);
-  const [radius, setRadius] = useState<number>(10);
-  const [selectedLanguageId, setSelectedLanguageId] = useState<number | null>(null);
-  const [selectedGoalId, setSelectedGoalId] = useState<number | null>(null);
-  const [selectedInterestId, setSelectedInterestId] = useState<number | null>(null);
-  const [onlineOnly, setOnlineOnly] = useState<boolean>(false);
-
-  // Catalogs for filters
-  const [languages, setLanguages] = useState<CatalogItem[]>([]);
-  const [goals, setGoals] = useState<CatalogItem[]>([]);
-  const [interests, setInterests] = useState<CatalogItem[]>([]);
-
-  // Load catalogs on mount
-  useEffect(() => {
-    async function loadCatalogs() {
-      try {
-        const [langRes, goalRes, intRes] = await Promise.all([
-          axios.get('/profiles/languages'),
-          axios.get('/profiles/goals'),
-          axios.get('/profiles/interests'),
-        ]);
-        setLanguages(langRes.data.data);
-        setGoals(goalRes.data.data);
-        setInterests(intRes.data.data);
-      } catch (err) {
-        console.error('Failed to load filter catalogs:', err);
-      }
-    }
-    loadCatalogs();
-  }, []);
+  const filters = useFiltersStore();
 
   // Fetch nearby users when coordinates or filters change
   const fetchNearbyUsers = async () => {
@@ -99,11 +64,8 @@ export default function Discover() {
         params: {
           latitude: lat,
           longitude: lng,
-          radius,
-          languageId: selectedLanguageId || undefined,
-          goalId: selectedGoalId || undefined,
-          interestId: selectedInterestId || undefined,
-          onlineOnly,
+          radius: filters.radius,
+          ...toQueryParams(filters),
           limit: 30,
         },
       });
@@ -118,15 +80,7 @@ export default function Discover() {
 
   useEffect(() => {
     fetchNearbyUsers();
-  }, [coords, radius, selectedLanguageId, selectedGoalId, selectedInterestId, onlineOnly]);
-
-  const handleResetFilters = () => {
-    setRadius(10);
-    setSelectedLanguageId(null);
-    setSelectedGoalId(null);
-    setSelectedInterestId(null);
-    setOnlineOnly(false);
-  };
+  }, [coords, filters]);
 
   // Check what the current user has in common with a candidate to highlight chips
   const myLangs = currentUser?.profile?.languages?.map((l: any) => l.id) || [];
@@ -141,12 +95,7 @@ export default function Discover() {
           <Compass className="text-tg-accent animate-spin-slow" size={22} />
           <h1 className="font-bold text-lg">Поиск людей</h1>
         </div>
-        <button
-          onClick={() => setShowFilters(true)}
-          className="p-2 rounded-xl bg-tg-secondary-bg text-tg-text active:scale-95 transition-transform"
-        >
-          <SlidersHorizontal size={20} />
-        </button>
+        <FilterButton onClick={() => setShowFilters(true)} />
       </div>
 
       {/* Main List Wrapper */}
@@ -200,7 +149,7 @@ export default function Discover() {
             <p className="text-xs text-tg-hint max-w-xs mx-auto">
               Попробуйте увеличить радиус поиска или изменить фильтры интересов и целей общения.
             </p>
-            <button onClick={handleResetFilters} className="btn-secondary py-2.5 px-6 max-w-xs mx-auto text-xs">
+            <button onClick={filters.resetFilters} className="btn-secondary py-2.5 px-6 max-w-xs mx-auto text-xs">
               Сбросить фильтры
             </button>
           </div>
@@ -346,127 +295,7 @@ export default function Discover() {
         )}
       </div>
 
-      {/* FILTER DRAWER SIDEBAR MODAL */}
-      {showFilters && (
-        <div className="fixed inset-0 bg-black/55 backdrop-blur-sm z-40 flex justify-end">
-          {/* Backdrop click close */}
-          <div className="absolute inset-0 z-0" onClick={() => setShowFilters(false)} />
-
-          {/* Drawer Body container */}
-          <div className="relative z-10 w-full max-w-sm bg-tg-bg h-full flex flex-col justify-between px-6 safe-page shadow-2xl overflow-y-auto">
-            <div className="space-y-6">
-              <div className="flex justify-between items-center pb-2 border-b border-tg-secondary-bg">
-                <h2 className="font-bold text-lg flex items-center space-x-2">
-                  <SlidersHorizontal size={18} />
-                  <span>Фильтры</span>
-                </h2>
-                <button
-                  onClick={() => setShowFilters(false)}
-                  className="p-1.5 rounded-full bg-tg-secondary-bg text-tg-hint active:scale-90"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              {/* Radius Filter */}
-              <div className="space-y-2">
-                <div className="flex justify-between text-xs font-semibold text-tg-hint px-1">
-                  <span>Радиус поиска</span>
-                  <span className="text-tg-accent font-bold">{radius} км</span>
-                </div>
-                <input
-                  type="range"
-                  min="1"
-                  max="100"
-                  value={radius}
-                  onChange={(e) => setRadius(parseInt(e.target.value))}
-                  className="w-full h-1.5 bg-tg-secondary-bg rounded-lg appearance-none cursor-pointer accent-tg-button"
-                />
-              </div>
-
-              {/* Online Only toggle */}
-              <button
-                onClick={() => setOnlineOnly(!onlineOnly)}
-                className="w-full p-4 bg-tg-secondary-bg/50 border border-transparent rounded-2xl flex justify-between items-center active:scale-[0.99] transition-transform"
-              >
-                <div className="text-left">
-                  <h4 className="font-semibold text-xs text-tg-text">Только в сети</h4>
-                  <p className="text-[10px] text-tg-hint mt-0.5">Показывать активных участников</p>
-                </div>
-                <div
-                  className={`w-6 h-6 rounded-full border flex items-center justify-center transition-all ${
-                    onlineOnly ? 'bg-tg-button border-tg-button text-tg-button-text' : 'border-tg-hint/40'
-                  }`}
-                >
-                  {onlineOnly && <Check size={14} />}
-                </div>
-              </button>
-
-              {/* Languages select */}
-              <div className="space-y-2.5">
-                <label className="text-xs font-bold text-tg-hint px-1 flex items-center space-x-1">
-                  <Languages size={14} />
-                  <span>По языку</span>
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {languages.map((l) => {
-                    const isSelected = selectedLanguageId === l.id;
-                    return (
-                      <button
-                        key={l.id}
-                        onClick={() => setSelectedLanguageId(isSelected ? null : l.id)}
-                        className={`px-3 py-1.5 rounded-full border text-xs font-semibold active:scale-95 transition-all ${
-                          isSelected
-                            ? 'bg-tg-button border-tg-button text-tg-button-text shadow-sm shadow-tg-button/25'
-                            : 'bg-tg-secondary-bg border-transparent text-tg-text'
-                        }`}
-                      >
-                        {l.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Communication goals select */}
-              <div className="space-y-2.5">
-                <label className="text-xs font-bold text-tg-hint px-1 flex items-center space-x-1">
-                  <Target size={14} />
-                  <span>По целям</span>
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {goals.map((g) => {
-                    const isSelected = selectedGoalId === g.id;
-                    return (
-                      <button
-                        key={g.id}
-                        onClick={() => setSelectedGoalId(isSelected ? null : g.id)}
-                        className={`px-3 py-1.5 rounded-full border text-xs font-semibold active:scale-95 transition-all ${
-                          isSelected
-                            ? 'bg-tg-button border-tg-button text-tg-button-text shadow-sm shadow-tg-button/25'
-                            : 'bg-tg-secondary-bg border-transparent text-tg-text'
-                        }`}
-                      >
-                        {g.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Footer buttons */}
-            <div className="flex space-x-3 pt-6 border-t border-tg-secondary-bg mt-8">
-              <button onClick={handleResetFilters} className="btn-secondary py-2.5 text-xs">
-                Сбросить
-              </button>
-              <button onClick={() => setShowFilters(false)} className="btn-primary py-2.5 text-xs">
-                Применить
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {showFilters && <FilterDrawer onClose={() => setShowFilters(false)} showRadius />}
     </div>
   );
 }

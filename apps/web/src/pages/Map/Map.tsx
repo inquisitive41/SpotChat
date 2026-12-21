@@ -3,12 +3,14 @@ import { showAlert, showConfirm } from '../../telegram.js';
 import axios from 'axios';
 import VisibilityNotice from '../../components/profile/VisibilityNotice.js';
 import { useStartChat } from '../../hooks/useStartChat.js';
+import FilterButton from '../../components/filters/FilterButton.js';
+import FilterDrawer from '../../components/filters/FilterDrawer.js';
+import { toQueryParams, useFiltersStore } from '../../store/filters.store.js';
 import { useLocationStore } from '../../store/location.store.js';
 import { LeafletMapProvider } from '../../components/map/LeafletMapProvider.js';
 import { DiscoveryUser, ViewportBounds } from '../../components/map/MapProvider.js';
 import {
   MapPin,
-  SlidersHorizontal,
   Compass,
   MessageCircle,
   X,
@@ -24,7 +26,12 @@ export default function MapPage() {
   const mapProviderRef = useRef<LeafletMapProvider | null>(null);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
+  const boundsRef = useRef<ViewportBounds | null>(null);
+  const requestIdRef = useRef(0);
+
   // States
+  const { languageId, goalId, onlineOnly } = useFiltersStore();
+  const [showFilters, setShowFilters] = useState(false);
   const {
     coords,
     error: gpsError,
@@ -58,6 +65,11 @@ export default function MapPage() {
     }
     loadFavorites();
   }, []);
+
+  // Kept above the map setup: on mount there are no bounds yet, and the map itself does the first load
+  useEffect(() => {
+    loadUsers();
+  }, [languageId, goalId, onlineOnly]);
 
   // Initialize Map Provider once on mount
   useEffect(() => {
@@ -102,27 +114,35 @@ export default function MapPage() {
     }
   }, [users]);
 
+  const loadUsers = async () => {
+    const bounds = boundsRef.current;
+    if (!bounds) return;
+    const requestId = ++requestIdRef.current;
+    try {
+      const response = await axios.get('/discovery/users', {
+        params: {
+          minLat: bounds.south,
+          maxLat: bounds.north,
+          minLng: bounds.west,
+          maxLng: bounds.east,
+          // Read here: the map keeps calling the handler created on the first render
+          ...toQueryParams(useFiltersStore.getState()),
+        },
+      });
+      // A slower answer to an earlier request must not replace a newer one
+      if (requestId === requestIdRef.current) setUsers(response.data.data);
+    } catch (err) {
+      console.error('Failed to load discovery users:', err);
+    }
+  };
+
   // Viewport bounds change handler with 350ms debounce
   const handleViewportChange = (bounds: ViewportBounds) => {
+    boundsRef.current = bounds;
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
-
-    debounceTimerRef.current = setTimeout(async () => {
-      try {
-        const response = await axios.get('/discovery/users', {
-          params: {
-            minLat: bounds.south,
-            maxLat: bounds.north,
-            minLng: bounds.west,
-            maxLng: bounds.east,
-          },
-        });
-        setUsers(response.data.data);
-      } catch (err) {
-        console.error('Failed to load discovery users:', err);
-      }
-    }, 350);
+    debounceTimerRef.current = setTimeout(loadUsers, 350);
   };
 
   const handleCenterOnMe = () => {
@@ -198,14 +218,12 @@ export default function MapPage() {
 
       {/* Top Floating Controls */}
       <div className="absolute safe-top-4 left-4 right-4 z-10 flex space-x-2 pointer-events-none">
-        <div className="flex-1 bg-tg-bg px-4 py-3 rounded-2xl shadow-lg border border-tg-secondary-bg flex items-center justify-between pointer-events-auto">
+        <div className="flex-1 bg-tg-bg pl-4 pr-2 py-1.5 rounded-2xl shadow-lg border border-tg-secondary-bg flex items-center justify-between pointer-events-auto">
           <div className="flex items-center space-x-2">
             <Compass className="text-tg-accent animate-spin-slow" size={20} />
             <span className="font-bold text-sm">SPOT CHAT</span>
           </div>
-          <button className="text-tg-hint active:scale-95 transition-transform">
-            <SlidersHorizontal size={18} />
-          </button>
+          <FilterButton onClick={() => setShowFilters(true)} />
         </div>
       </div>
 
@@ -337,6 +355,8 @@ export default function MapPage() {
           </div>
         </div>
       )}
+
+      {showFilters && <FilterDrawer onClose={() => setShowFilters(false)} />}
 
       {/* REPORT MODAL DIALOG */}
       {showReportModal && selectedUser && (
