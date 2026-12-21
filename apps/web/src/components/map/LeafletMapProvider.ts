@@ -5,7 +5,7 @@ const OSM_ATTRIBUTION =
   '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a>';
 
 // The key ends up in the public bundle, so it must be restricted by origin in MapTiler.
-// Without a key the map falls back to CARTO tiles.
+// Without a key the map uses the public OSM tiles, which are meant for light use only.
 const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY as string | undefined;
 
 const TILES = MAPTILER_KEY
@@ -14,8 +14,8 @@ const TILES = MAPTILER_KEY
       attribution: `<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">&copy; MapTiler</a> ${OSM_ATTRIBUTION}`,
     }
   : {
-      url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-      attribution: `${OSM_ATTRIBUTION} <a href="https://carto.com/attributions" target="_blank" rel="noopener">&copy; CARTO</a>`,
+      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      attribution: OSM_ATTRIBUTION,
     };
 
 export class LeafletMapProvider implements MapProvider {

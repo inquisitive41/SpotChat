@@ -40,8 +40,6 @@ async def get_viewport_users(
               AND p."locationVisibility" != 'HIDDEN'
               AND u.status = 'ACTIVE' 
               AND u.id != :user_id
-              AND l.latitude >= :minLat AND l.latitude <= :maxLat
-              AND l.longitude >= :minLng AND l.longitude <= :maxLng
               -- Exclude mutual blocks
               AND NOT EXISTS (
                   SELECT 1 FROM "Block" b 
@@ -50,7 +48,10 @@ async def get_viewport_users(
               )
             ORDER BY l."userId", l."recordedAt" DESC
         )
+        -- The bounds apply to the latest location only, not to places visited earlier
         SELECT * FROM LatestLocations
+        WHERE latitude >= :minLat AND latitude <= :maxLat
+          AND longitude >= :minLng AND longitude <= :maxLng
     """)
 
     params = {

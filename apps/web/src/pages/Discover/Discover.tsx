@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import VisibilityNotice from '../../components/profile/VisibilityNotice.js';
 import { useStartChat } from '../../hooks/useStartChat.js';
 import { useLocation } from '../../hooks/useLocation.js';
 import { useAuthStore } from '../../store/auth.store.js';
@@ -148,6 +149,8 @@ export default function Discover() {
 
       {/* Main List Wrapper */}
       <div className="flex-1 max-w-md mx-auto w-full px-4 py-6 space-y-5 pb-24">
+        <VisibilityNotice />
+
         {/* GPS Permission banner if location is missing */}
         {!coords && (
           <div className="bg-tg-secondary-bg/50 p-4 rounded-2xl flex items-start space-x-3 text-sm">

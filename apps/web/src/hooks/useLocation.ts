@@ -29,7 +29,8 @@ export function useLocation() {
     } catch (err: any) {
       console.error('Failed to sync location with server:', err);
       // Handle the "TOO_FREQUENT" rate limiter error cleanly in the UI
-      if (err.response?.status === 429) {
+      const isTooFrequent = err.response?.data?.error?.code === 'LOCATION_UPDATE_TOO_FREQUENT';
+      if (err.response?.status === 429 || isTooFrequent) {
         // Do not block user flow since coords are already fetched locally, just log warning
         console.warn('Location sync rate limit reached');
       } else {
@@ -55,11 +56,11 @@ export function useLocation() {
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const { latitude, longitude, accuracy } = position.coords;
+
+        // Save first: the nearby search measures from the location stored on the server
+        await sendLocationToBackend(latitude, longitude, accuracy);
         setCoords({ latitude, longitude, accuracy });
         setIsRequesting(false);
-
-        // Sync coordinates with the server immediately
-        await sendLocationToBackend(latitude, longitude, accuracy);
       },
       (geoError) => {
         setIsRequesting(false);

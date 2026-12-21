@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import VisibilityNotice from '../../components/profile/VisibilityNotice.js';
 import { useStartChat } from '../../hooks/useStartChat.js';
 import { useLocation } from '../../hooks/useLocation.js';
 import { LeafletMapProvider } from '../../components/map/LeafletMapProvider.js';
@@ -103,10 +104,10 @@ export default function MapPage() {
       try {
         const response = await axios.get('/discovery/users', {
           params: {
-            west: bounds.west,
-            south: bounds.south,
-            east: bounds.east,
-            north: bounds.north,
+            minLat: bounds.south,
+            maxLat: bounds.north,
+            minLng: bounds.west,
+            maxLng: bounds.east,
           },
         });
         setUsers(response.data.data);
@@ -200,7 +201,7 @@ export default function MapPage() {
       </div>
 
       {/* GPS Opt-In Banner */}
-      {showGpsBanner && !coords && (
+      {showGpsBanner && !coords ? (
         <div className="absolute top-20 left-4 right-4 z-10 bg-tg-bg/95 backdrop-blur-md p-4 rounded-2xl shadow-xl border border-tg-secondary-bg space-y-3">
           <div className="flex items-start space-x-3">
             <div className="p-2 rounded-xl bg-tg-secondary-bg text-tg-accent">
@@ -221,6 +222,10 @@ export default function MapPage() {
             {isRequesting ? 'Запрос прав...' : 'Разрешить геолокацию'}
           </button>
         </div>
+      ) : (
+        <div className="absolute top-20 left-4 right-4 z-10">
+          <VisibilityNotice />
+        </div>
       )}
 
       {/* Bottom Right Float Action Buttons */}
@@ -235,7 +240,7 @@ export default function MapPage() {
 
       {/* Selected User Preview (Bottom Sheet Card) */}
       {selectedUser && (
-        <div className="absolute bottom-4 left-4 right-4 z-20 bg-tg-bg/95 backdrop-blur-md rounded-3xl p-5 shadow-2xl border border-tg-secondary-bg space-y-4 transition-all duration-300 animate-slide-up">
+        <div className="absolute bottom-24 left-4 right-4 z-20 bg-tg-bg/95 backdrop-blur-md rounded-3xl p-5 shadow-2xl border border-tg-secondary-bg space-y-4 transition-all duration-300 animate-slide-up">
           {/* Card Header Profile preview */}
           <div className="flex justify-between items-start">
             <div className="flex space-x-3.5">
