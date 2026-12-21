@@ -1,0 +1,11 @@
+# API with an external Supabase database. The web client is served by the host nginx.
+services:
+  api:
+    build:
+      context: ./apps/api
+    restart: unless-stopped
+    env_file: .env
+    # The direct Supabase host is IPv6-only and the default Docker bridge has no
+    # IPv6, so the API shares the host network and listens on loopback only.
+    network_mode: host
+    command: ["uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "3000"]

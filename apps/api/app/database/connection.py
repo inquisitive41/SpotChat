@@ -13,12 +13,18 @@ if not database_url:
 if database_url.startswith("postgresql://"):
     database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
 
-# Clean query parameters: asyncpg does not accept 'schema' parameter (used by Prisma)
+# Clean query parameters: asyncpg does not accept 'schema' (used by Prisma), and
+# SQLAlchemy forwards 'sslmode' (used by libpq/Supabase URLs) to asyncpg, which
+# only knows it as the 'ssl' connect argument.
 import urllib.parse
 parsed_url = urllib.parse.urlparse(database_url)
 query_params = urllib.parse.parse_qs(parsed_url.query)
-if "schema" in query_params:
-    query_params.pop("schema")
+connect_args = {}
+if "schema" in query_params or "sslmode" in query_params:
+    query_params.pop("schema", None)
+    sslmode = query_params.pop("sslmode", None)
+    if sslmode:
+        connect_args["ssl"] = sslmode[-1]
     new_query = urllib.parse.urlencode(query_params, doseq=True)
     database_url = urllib.parse.urlunparse(parsed_url._replace(query=new_query))
 
@@ -28,6 +34,7 @@ engine = create_async_engine(
     echo=False,
     future=True,
     pool_pre_ping=True,
+    connect_args=connect_args,
 )
 
 # Async session factory

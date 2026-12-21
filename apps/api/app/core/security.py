@@ -20,10 +20,14 @@ ACCESS_TOKEN_EXPIRE_DAYS = 7
 # Custom HTTP Bearer scheme
 security_scheme = HTTPBearer()
 
+def is_demo_auth_enabled() -> bool:
+    is_prod = os.getenv("ENV") == "production" or os.getenv("NODE_ENV") == "production"
+    return not is_prod and os.getenv("DEMO_AUTH_ENABLED", "false").lower() == "true"
+
 def verify_telegram_init_data(init_data: str) -> Dict[str, Any]:
     """
     Validates Telegram Web App initData signature using HMAC-SHA256.
-    Allows 'mocked_hash_value' in development.
+    Allows 'mocked_hash_value' only when demo auth is explicitly enabled outside production.
     """
     try:
         # Split init data query string into search params
@@ -38,8 +42,10 @@ def verify_telegram_init_data(init_data: str) -> Dict[str, Any]:
         if not received_hash:
             return {"is_valid": False}
 
-        # Development bypass: Allow mocked hash signatures
+        # Development bypass: anyone can forge this hash, so it must never work in production
         if received_hash == "mocked_hash_value":
+            if not is_demo_auth_enabled():
+                return {"is_valid": False}
             user_json = params.get("user")
             user_data = json.loads(user_json) if user_json else {}
             return {"is_valid": True, "user": user_data}
@@ -95,7 +101,7 @@ def create_access_token(subject: int, expires_delta: Optional[timedelta] = None)
         expire = datetime.utcnow() + timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS)
         
     payload = {
-        "sub": subject,
+        "sub": str(subject),  # PyJWT >= 2.10 rejects non-string subjects
         "exp": expire,
         "iat": datetime.utcnow()
     }

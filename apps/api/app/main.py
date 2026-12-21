@@ -4,7 +4,7 @@ from typing import Dict, List
 from fastapi import FastAPI, Request, status, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import auth, profiles, locations, discovery, social, chats, live
+from app.routers import auth, profiles, locations, discovery, social, chats
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -123,7 +123,6 @@ app.include_router(locations.router, prefix=v1_prefix)
 app.include_router(discovery.router, prefix=v1_prefix)
 app.include_router(social.router, prefix=v1_prefix)
 app.include_router(chats.router, prefix=v1_prefix)
-app.include_router(live.router, prefix=v1_prefix)
 
 @app.get("/")
 async def root():

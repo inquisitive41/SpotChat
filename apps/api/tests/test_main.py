@@ -14,7 +14,21 @@ def test_root_endpoint():
         "engine": "Python/FastAPI"
     }
 
-def test_telegram_signature_validation():
+def test_mock_signature_rejected_in_production(monkeypatch):
+    mock_init_data = "user=%7B%22id%22%3A987654321%7D&hash=mocked_hash_value"
+    monkeypatch.delenv("DEMO_AUTH_ENABLED", raising=False)
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("NODE_ENV", raising=False)
+    assert verify_telegram_init_data(mock_init_data)["is_valid"] is False
+
+    monkeypatch.setenv("DEMO_AUTH_ENABLED", "true")
+    monkeypatch.setenv("ENV", "production")
+    assert verify_telegram_init_data(mock_init_data)["is_valid"] is False
+
+def test_telegram_signature_validation(monkeypatch):
+    monkeypatch.setenv("DEMO_AUTH_ENABLED", "true")
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("NODE_ENV", raising=False)
     # Test valid mock initData signature
     mock_init_data = "query_id=AAHAAAAAA&user=%7B%22id%22%3A987654321%2C%22first_name%22%3A%22Guest%22%2C%22username%22%3A%22guest_user%22%7D&auth_date=1700000000&hash=mocked_hash_value"
     res = verify_telegram_init_data(mock_init_data)

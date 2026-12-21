@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
+from sqlalchemy.orm import selectinload
 from app.database.connection import get_db
 from app.models.models import Profile, Language, Interest, Goal, User
 from app.schemas.schemas import UpdateProfileDto
@@ -34,7 +35,17 @@ async def update_profile(
     db: AsyncSession = Depends(get_db)
 ):
     # Fetch user profile
-    profile_query = await db.execute(select(Profile).where(Profile.userId == user_id))
+    # Relations are loaded eagerly: replacing them below would otherwise trigger a
+    # lazy load, which async sessions do not support.
+    profile_query = await db.execute(
+        select(Profile)
+        .where(Profile.userId == user_id)
+        .options(
+            selectinload(Profile.languages),
+            selectinload(Profile.interests),
+            selectinload(Profile.goals),
+        )
+    )
     profile = profile_query.scalar_one_or_none()
     if not profile:
         raise HTTPException(
