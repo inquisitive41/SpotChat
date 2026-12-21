@@ -11,6 +11,7 @@ import Chat from './pages/Chat/Chat.js';
 import Settings from './pages/Settings/Settings.js';
 import ProfilePage from './pages/Profile/Profile.js';
 import EditProfile from './pages/EditProfile/EditProfile.js';
+import { usePresence } from './hooks/usePresence.js';
 import TabBar from './components/navigation/TabBar.js';
 
 // Layout wrapper for authenticated pages that should display the bottom navigation bar
@@ -32,6 +33,8 @@ export default function App() {
     // Authenticate user via Telegram initData on app start
     authenticate();
   }, [authenticate]);
+
+  usePresence(isAuthenticated);
 
   useEffect(() => {
     // Access granted on an earlier launch is reused without asking again

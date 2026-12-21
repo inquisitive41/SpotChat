@@ -1,13 +1,22 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete, desc
+from sqlalchemy import select, delete, desc, update
 from app.database.connection import get_db
-from app.models.models import Location, Profile
+from app.models.models import Location, Profile, User
 from app.schemas.schemas import UpdateLocationDto, UpdateLocationSettingsDto
 from app.core.security import JWTBearer
 from datetime import datetime, timedelta
 
 router = APIRouter(prefix="/me", tags=["locations"])
+
+@router.post("/presence", status_code=status.HTTP_204_NO_CONTENT)
+async def update_presence(
+    user_id: int = Depends(JWTBearer()),
+    db: AsyncSession = Depends(get_db)
+):
+    """The app calls this while it is open. Must be more often than ONLINE_THRESHOLD_SECONDS."""
+    await db.execute(update(User).where(User.id == user_id).values(lastSeenAt=datetime.utcnow()))
+    await db.commit()
 
 @router.post("/location")
 async def update_location(

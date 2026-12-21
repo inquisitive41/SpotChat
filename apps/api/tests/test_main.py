@@ -64,3 +64,6 @@ def test_auth_login_endpoint_validation():
     )
     assert response_unauth.status_code == 401
     assert response_unauth.json()["error"]["code"] == "AUTH_INVALID"
+
+def test_presence_requires_auth():
+    assert client.post("/api/v1/me/presence").status_code == 401
