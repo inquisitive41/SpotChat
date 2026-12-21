@@ -86,10 +86,10 @@ async def get_conversations(
             "latestMessage": {
                 "id": latest_msg.id,
                 "content": latest_msg.content,
-                "createdAt": latest_msg.createdAt.isoformat(),
+                "createdAt": latest_msg.createdAt.isoformat() + "Z",
                 "senderId": latest_msg.senderId,
             } if latest_msg else None,
-            "updatedAt": latest_msg.createdAt.isoformat() if latest_msg else other_part.joinedAt.isoformat(),
+            "updatedAt": latest_msg.createdAt.isoformat() + "Z" if latest_msg else other_part.joinedAt.isoformat() + "Z",
         })
 
     # Sort conversations by updatedAt DESC
@@ -213,7 +213,7 @@ async def get_messages(
             {
                 "id": m.id,
                 "content": m.content,
-                "createdAt": m.createdAt.isoformat(),
+                "createdAt": m.createdAt.isoformat() + "Z",
                 "senderId": m.senderId,
             }
             for m in msgs
@@ -263,7 +263,7 @@ async def send_message(
         "data": {
             "id": msg.id,
             "content": msg.content,
-            "createdAt": msg.createdAt.isoformat(),
+            "createdAt": msg.createdAt.isoformat() + "Z",
             "senderId": msg.senderId,
         }
     }

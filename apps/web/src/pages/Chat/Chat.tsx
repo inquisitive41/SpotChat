@@ -7,7 +7,7 @@ import { ArrowLeft, Send, AlertCircle } from 'lucide-react';
 interface Message {
   id: number;
   senderId: number;
-  text: string;
+  content: string;
   createdAt: string;
 }
 
@@ -44,15 +44,13 @@ export default function Chat() {
     if (!silent) setIsLoading(true);
     try {
       // 1. Fetch messages
-      const msgRes = await axios.get(`/conversations/${conversationId}/messages`);
+      const msgRes = await axios.get(`/chats/${conversationId}/messages`);
       setMessages(msgRes.data.data);
 
-      // 2. Fetch conversations list to identify recipient details
-      // (a fast way to grab name/avatar without adding extra endpoints)
-      const convsRes = await axios.get('/conversations');
-      const currentChat = convsRes.data.data.find((c: any) => c.id === conversationId);
-      if (currentChat?.recipient) {
-        setRecipient(currentChat.recipient);
+      // 2. Fetch recipient details (they do not change while polling)
+      if (!silent) {
+        const chatRes = await axios.get(`/chats/${conversationId}`);
+        setRecipient(chatRes.data.data.otherParticipant);
       }
       setError(null);
     } catch (err: any) {
@@ -100,8 +98,8 @@ export default function Chat() {
     setIsSending(true);
 
     try {
-      const response = await axios.post(`/conversations/${conversationId}/messages`, {
-        text: messageText,
+      const response = await axios.post(`/chats/${conversationId}/messages`, {
+        content: messageText,
       });
 
       // Optimistically append message to stream
@@ -174,7 +172,7 @@ export default function Chat() {
                         : 'bg-tg-secondary-bg text-tg-text rounded-tl-none'
                     }`}
                   >
-                    <span>{msg.text}</span>
+                    <span>{msg.content}</span>
                     <span
                       className={`text-[9px] mt-1 text-right self-end ${
                         isOutgoing ? 'text-tg-button-text/75' : 'text-tg-hint/75'

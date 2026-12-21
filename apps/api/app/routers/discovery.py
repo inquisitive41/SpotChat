@@ -85,7 +85,8 @@ async def get_nearby_users(
     user_id: int = Depends(JWTBearer()),
     db: AsyncSession = Depends(get_db)
 ):
-    # PostGIS distance-based nearby search query
+    # PostGIS distance-based nearby search query. Coordinates are stored in degrees
+    # (SRID 4326), so they are cast to geography to measure in meters.
     sql = text("""
         WITH CurrentUserLocation AS (
             SELECT geom FROM "Location"
@@ -125,9 +126,9 @@ async def get_nearby_users(
             ll."avatarUrl",
             ll."lastSeenAt",
             ll."profileId",
-            ST_Distance(ll.geom, cul.geom) as distance
+            ST_Distance(CAST(ll.geom AS geography), CAST(cul.geom AS geography)) as distance
         FROM LatestLocations ll, CurrentUserLocation cul
-        WHERE ST_DWithin(ll.geom, cul.geom, :radius_meters)
+        WHERE ST_DWithin(CAST(ll.geom AS geography), CAST(cul.geom AS geography), :radius_meters)
     """)
 
     params = {

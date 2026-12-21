@@ -6,14 +6,13 @@ import { MessageSquare, Calendar, ChevronRight } from 'lucide-react';
 interface Conversation {
   id: number;
   updatedAt: string;
-  unreadCount: number;
-  lastMessage: {
+  latestMessage: {
     id: number;
-    text: string;
+    content: string;
     senderId: number;
     createdAt: string;
   } | null;
-  recipient: {
+  otherParticipant: {
     id: number;
     username: string | null;
     displayName: string;
@@ -31,7 +30,7 @@ export default function Chats() {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await axios.get('/conversations');
+      const response = await axios.get('/chats');
       setConversations(response.data.data);
     } catch (err) {
       console.error('Failed to load conversations:', err);
@@ -81,11 +80,11 @@ export default function Chats() {
         ) : (
           <div className="divide-y divide-tg-secondary-bg/40">
             {conversations.map((chat) => {
-              if (!chat.recipient) return null;
+              if (!chat.otherParticipant) return null;
 
-              const hasLastMsg = !!chat.lastMessage;
+              const hasLastMsg = !!chat.latestMessage;
               const formattedDate = hasLastMsg
-                ? new Date(chat.lastMessage!.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                ? new Date(chat.latestMessage!.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                 : new Date(chat.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
               return (
@@ -97,20 +96,20 @@ export default function Chats() {
                   <div className="flex items-center space-x-3.5 overflow-hidden flex-1 mr-2">
                     {/* Avatar */}
                     <div className="w-12 h-12 rounded-full border border-tg-secondary-bg overflow-hidden bg-tg-secondary-bg flex-shrink-0">
-                      {chat.recipient.avatarUrl ? (
-                        <img src={chat.recipient.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                      {chat.otherParticipant.avatarUrl ? (
+                        <img src={chat.otherParticipant.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center bg-tg-secondary-bg text-tg-accent font-bold text-base">
-                          {chat.recipient.displayName[0]}
+                          {chat.otherParticipant.displayName[0]}
                         </div>
                       )}
                     </div>
 
                     {/* Meta info */}
                     <div className="overflow-hidden flex-1">
-                      <h4 className="font-bold text-sm text-tg-text truncate">{chat.recipient.displayName}</h4>
+                      <h4 className="font-bold text-sm text-tg-text truncate">{chat.otherParticipant.displayName}</h4>
                       <p className="text-xs text-tg-hint truncate mt-0.5">
-                        {chat.lastMessage ? chat.lastMessage.text : 'Диалог создан'}
+                        {chat.latestMessage ? chat.latestMessage.content : 'Диалог создан'}
                       </p>
                     </div>
                   </div>
@@ -118,11 +117,6 @@ export default function Chats() {
                   {/* Date and Badges */}
                   <div className="flex flex-col items-end space-y-1 flex-shrink-0">
                     <span className="text-[10px] text-tg-hint">{formattedDate}</span>
-                    {chat.unreadCount > 0 && (
-                      <span className="bg-tg-accent text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                        {chat.unreadCount}
-                      </span>
-                    )}
                     <ChevronRight size={14} className="text-tg-hint/40" />
                   </div>
                 </div>

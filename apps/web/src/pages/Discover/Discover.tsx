@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useStartChat } from '../../hooks/useStartChat.js';
 import { useLocation } from '../../hooks/useLocation.js';
 import { useAuthStore } from '../../store/auth.store.js';
 import {
@@ -41,6 +42,7 @@ interface CatalogItem {
 }
 
 export default function Discover() {
+  const { startChat, isStartingChat } = useStartChat();
   const { coords, requestPermission } = useLocation();
   const { user: currentUser } = useAuthStore();
 
@@ -319,7 +321,11 @@ export default function Discover() {
 
                   {/* Actions Row */}
                   <div className="flex space-x-2 pt-2 border-t border-tg-secondary-bg/50">
-                    <button className="flex-1 py-2.5 px-4 rounded-xl bg-tg-button text-tg-button-text font-semibold text-xs flex items-center justify-center space-x-2 active:scale-95 transition-transform">
+                    <button
+                      onClick={() => startChat(candidate.id)}
+                      disabled={isStartingChat}
+                      className="flex-1 py-2.5 px-4 rounded-xl disabled:opacity-50 bg-tg-button text-tg-button-text font-semibold text-xs flex items-center justify-center space-x-2 active:scale-95 transition-transform"
+                    >
                       <MessageCircle size={14} />
                       <span>Написать</span>
                     </button>

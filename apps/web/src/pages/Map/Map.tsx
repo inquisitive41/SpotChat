@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import { useStartChat } from '../../hooks/useStartChat.js';
 import { useLocation } from '../../hooks/useLocation.js';
 import { LeafletMapProvider } from '../../components/map/LeafletMapProvider.js';
 import { DiscoveryUser, ViewportBounds } from '../../components/map/MapProvider.js';
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 
 export default function MapPage() {
+  const { startChat, isStartingChat } = useStartChat();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapProviderRef = useRef<LeafletMapProvider | null>(null);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -280,7 +282,11 @@ export default function MapPage() {
 
           {/* User Actions footer */}
           <div className="flex space-x-2 pt-1">
-            <button className="flex-1 py-3 px-4 rounded-xl bg-tg-button text-tg-button-text font-semibold text-xs flex items-center justify-center space-x-2 active:scale-95 transition-transform">
+            <button
+              onClick={() => startChat(selectedUser.id)}
+              disabled={isStartingChat}
+              className="flex-1 py-3 px-4 rounded-xl disabled:opacity-50 bg-tg-button text-tg-button-text font-semibold text-xs flex items-center justify-center space-x-2 active:scale-95 transition-transform"
+            >
               <MessageCircle size={16} />
               <span>Написать</span>
             </button>
