@@ -37,6 +37,7 @@ async def get_viewport_users(
             JOIN "User" u ON u.id = l."userId"
             JOIN "Profile" p ON p."userId" = l."userId"
             WHERE p."isVisible" = true 
+              AND p."locationVisibility" != 'HIDDEN'
               AND u.status = 'ACTIVE' 
               AND u.id != :user_id
               AND l.latitude >= :minLat AND l.latitude <= :maxLat
@@ -108,6 +109,7 @@ async def get_nearby_users(
             JOIN "User" u ON u.id = l."userId"
             JOIN "Profile" p ON p."userId" = l."userId"
             WHERE p."isVisible" = true 
+              AND p."locationVisibility" != 'HIDDEN'
               AND u.status = 'ACTIVE' 
               AND u.id != :user_id
               -- Exclude mutual blocks
