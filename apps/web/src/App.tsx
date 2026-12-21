@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/auth.store.js';
+import { useLocationStore } from './store/location.store.js';
 import Onboarding from './pages/Onboarding/Onboarding.js';
 import MapPlaceholder from './pages/Map/Map.js';
 import Discover from './pages/Discover/Discover.js';
@@ -31,6 +32,11 @@ export default function App() {
     // Authenticate user via Telegram initData on app start
     authenticate();
   }, [authenticate]);
+
+  useEffect(() => {
+    // Access granted on an earlier launch is reused without asking again
+    if (isAuthenticated) useLocationStore.getState().refreshIfGranted();
+  }, [isAuthenticated]);
 
   if (isLoading) {
     return (

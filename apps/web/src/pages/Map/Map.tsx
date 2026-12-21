@@ -3,7 +3,7 @@ import { showAlert, showConfirm } from '../../telegram.js';
 import axios from 'axios';
 import VisibilityNotice from '../../components/profile/VisibilityNotice.js';
 import { useStartChat } from '../../hooks/useStartChat.js';
-import { useLocation } from '../../hooks/useLocation.js';
+import { useLocationStore } from '../../store/location.store.js';
 import { LeafletMapProvider } from '../../components/map/LeafletMapProvider.js';
 import { DiscoveryUser, ViewportBounds } from '../../components/map/MapProvider.js';
 import {
@@ -25,10 +25,18 @@ export default function MapPage() {
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // States
-  const { coords, error: gpsError, isRequesting, requestPermission } = useLocation();
+  const {
+    coords,
+    error: gpsError,
+    isRequesting,
+    isChecked,
+    isBannerDismissed,
+    requestPermission,
+    refreshIfGranted,
+    dismissBanner,
+  } = useLocationStore();
   const [users, setUsers] = useState<DiscoveryUser[]>([]);
   const [selectedUser, setSelectedUser] = useState<DiscoveryUser | null>(null);
-  const [showGpsBanner, setShowGpsBanner] = useState(true);
 
   // Social Relations States
   const [favoritedIds, setFavoritedIds] = useState<Set<number>>(new Set());
@@ -84,7 +92,6 @@ export default function MapPage() {
       const { latitude, longitude } = coords;
       mapProviderRef.current.updateCurrentUserMarker(latitude, longitude);
       mapProviderRef.current.setCenter(latitude, longitude);
-      setShowGpsBanner(false);
     }
   }, [coords]);
 
@@ -121,6 +128,7 @@ export default function MapPage() {
   const handleCenterOnMe = () => {
     if (coords && mapProviderRef.current) {
       mapProviderRef.current.setCenter(coords.latitude, coords.longitude);
+      refreshIfGranted();
     } else {
       requestPermission();
     }
@@ -202,7 +210,7 @@ export default function MapPage() {
       </div>
 
       {/* GPS Opt-In Banner */}
-      {showGpsBanner && !coords ? (
+      {isChecked && !isBannerDismissed && !coords ? (
         <div className="absolute safe-top-20 left-4 right-4 z-10 bg-tg-bg p-4 rounded-2xl shadow-xl border border-tg-secondary-bg space-y-3">
           <div className="flex items-start space-x-3">
             <div className="p-2 rounded-xl bg-tg-secondary-bg text-tg-accent">
@@ -214,7 +222,7 @@ export default function MapPage() {
                 Это позволит видеть людей поблизости и общаться на карте.
               </p>
             </div>
-            <button onClick={() => setShowGpsBanner(false)} className="text-tg-hint hover:text-tg-text">
+            <button onClick={dismissBanner} className="text-tg-hint hover:text-tg-text">
               <X size={18} />
             </button>
           </div>

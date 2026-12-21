@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import VisibilityNotice from '../../components/profile/VisibilityNotice.js';
 import { useStartChat } from '../../hooks/useStartChat.js';
-import { useLocation } from '../../hooks/useLocation.js';
+import { useLocationStore } from '../../store/location.store.js';
 import { useNativeBack } from '../../hooks/useNativeBack.js';
 import { useAuthStore } from '../../store/auth.store.js';
 import {
@@ -45,7 +45,7 @@ interface CatalogItem {
 
 export default function Discover() {
   const { startChat, isStartingChat } = useStartChat();
-  const { coords, requestPermission } = useLocation();
+  const { coords, error: gpsError, isChecked, requestPermission } = useLocationStore();
   const { user: currentUser } = useAuthStore();
 
   // Search Results State
@@ -154,7 +154,7 @@ export default function Discover() {
         <VisibilityNotice />
 
         {/* GPS Permission banner if location is missing */}
-        {!coords && (
+        {isChecked && !coords && (
           <div className="bg-tg-secondary-bg/50 p-4 rounded-2xl flex items-start space-x-3 text-sm">
             <MapPin className="text-tg-accent flex-shrink-0" size={20} />
             <div className="flex-1 space-y-2">
@@ -164,6 +164,7 @@ export default function Discover() {
               <button onClick={requestPermission} className="text-xs text-tg-link font-bold active:opacity-75">
                 Поделиться геопозицией →
               </button>
+              {gpsError && <p className="text-xs text-tg-destructive">{gpsError}</p>}
             </div>
           </div>
         )}

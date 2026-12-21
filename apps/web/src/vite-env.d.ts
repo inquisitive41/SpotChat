@@ -1,6 +1,21 @@
 /// <reference types="vite/client" />
 
+interface TelegramLocationManager {
+  isInited: boolean;
+  isLocationAvailable: boolean;
+  isAccessRequested: boolean;
+  isAccessGranted: boolean;
+  init(callback: () => void): void;
+  getLocation(
+    callback: (
+      location?: { latitude: number; longitude: number; horizontal_accuracy: number | null } | null
+    ) => void
+  ): void;
+  openSettings(): void;
+}
+
 interface TelegramWebApp {
+  LocationManager: TelegramLocationManager;
   initData: string;
   platform: string;
   isFullscreen?: boolean;

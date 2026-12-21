@@ -55,3 +55,20 @@ export function showConfirm(message: string): Promise<boolean> {
 export function hapticTap() {
   if (supports('6.1')) webApp?.HapticFeedback.impactOccurred('light');
 }
+
+/** Telegram's location API, or null where the client or device does not offer it. */
+export function getLocationManager(): Promise<TelegramLocationManager | null> {
+  const manager = supports('8.0') ? webApp?.LocationManager : undefined;
+  if (!manager) return Promise.resolve(null);
+  const available = () => (manager.isLocationAvailable ? manager : null);
+  if (manager.isInited) return Promise.resolve(available());
+
+  return new Promise((resolve) => {
+    // Some clients never answer
+    const timer = setTimeout(() => resolve(null), 3000);
+    manager.init(() => {
+      clearTimeout(timer);
+      resolve(available());
+    });
+  });
+}
