@@ -4,7 +4,7 @@ from typing import Dict, List
 from fastapi import FastAPI, Request, status, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import auth, profiles, locations, discovery, social, chats
+from app.routers import auth, profiles, locations, discovery, social, chats, live
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -19,8 +19,10 @@ app = FastAPI(
 )
 
 # CORS Configuration
-cors_origin = os.getenv("CORS_ORIGIN", "*")
+cors_origin = os.getenv("CORS_ORIGIN", "http://localhost:5173")
 origins = [origin.strip() for origin in cors_origin.split(",")]
+if not origins or any(origin == "*" for origin in origins):
+    raise RuntimeError("CORS_ORIGIN must contain explicit origins when credentials are enabled")
 
 app.add_middleware(
     CORSMiddleware,
@@ -50,6 +52,8 @@ async def rate_limiting_middleware(request: Request, call_next):
     
     # Filter timestamps within sliding window
     timestamps = [t for t in timestamps if now - t < WINDOW_SECONDS]
+    if len(rate_limit_records) > 10_000:
+        rate_limit_records.pop(next(iter(rate_limit_records)), None)
     
     if len(timestamps) >= LIMIT:
         return JSONResponse(
@@ -119,6 +123,7 @@ app.include_router(locations.router, prefix=v1_prefix)
 app.include_router(discovery.router, prefix=v1_prefix)
 app.include_router(social.router, prefix=v1_prefix)
 app.include_router(chats.router, prefix=v1_prefix)
+app.include_router(live.router, prefix=v1_prefix)
 
 @app.get("/")
 async def root():

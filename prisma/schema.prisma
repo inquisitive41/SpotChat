@@ -1,10 +1,10 @@
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../generated/prisma"
 }
 
 enum UserStatus {
@@ -33,6 +33,11 @@ enum ReportStatus {
   RESOLVED
 }
 
+enum LiveStreamStatus {
+  LIVE
+  ENDED
+}
+
 model User {
   id           Int           @id @default(autoincrement())
   telegramId   BigInt        @unique
@@ -56,6 +61,7 @@ model User {
   
   conversations ConversationParticipant[]
   messages     Message[]
+  liveStreams  LiveStream[] @relation("LiveStreamBroadcaster")
 }
 
 model Profile {
@@ -139,7 +145,12 @@ model Location {
   source     String?  // e.g. "GPS", "IP"
   recordedAt DateTime @default(now())
 
-  // Note: Spatial column will be created using raw SQL migration because Prisma does not natively support PostGIS Geometry types yet.
+  // Prisma cannot read or generate clients for PostGIS geometry fields. The
+  // column is maintained by prisma/apply-postgis.ts and mapped by SQLAlchemy
+  // in the API. Keeping it here as an ignored field documents the shared
+  // database contract without allowing Prisma to remove it during db push.
+  geom       Unsupported("geometry")? @ignore
+
   @@index([userId])
   @@index([recordedAt])
 }
@@ -211,4 +222,19 @@ model Message {
   sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, createdAt])
+}
+
+model LiveStream {
+  id            Int             @id @default(autoincrement())
+  broadcasterId Int
+  broadcaster   User            @relation("LiveStreamBroadcaster", fields: [broadcasterId], references: [id], onDelete: Cascade)
+  title         String          @db.VarChar(80)
+  roomName      String          @unique @db.VarChar(128)
+  status        LiveStreamStatus @default(LIVE)
+  createdAt     DateTime        @default(now())
+  lastSeenAt    DateTime        @default(now())
+  endedAt       DateTime?
+
+  @@index([status, createdAt], map: "LiveStream_status_createdAt_idx")
+  @@index([broadcasterId, status], map: "LiveStream_broadcaster_status_idx")
 }
