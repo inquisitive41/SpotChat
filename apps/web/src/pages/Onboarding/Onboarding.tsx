@@ -117,7 +117,7 @@ export default function Onboarding() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between p-6 bg-tg-bg text-tg-text">
+    <div className="min-h-screen flex flex-col justify-between px-6 safe-page bg-tg-bg text-tg-text">
       {/* Header & Progress Bar */}
       <div>
         <div className="flex justify-between items-center mb-4">

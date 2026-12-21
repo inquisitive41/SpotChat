@@ -118,7 +118,7 @@ export default function Chat() {
   return (
     <div className="h-screen flex flex-col bg-tg-bg text-tg-text">
       {/* Top Navbar */}
-      <div className="bg-tg-bg/95 border-b border-tg-secondary-bg px-4 py-3 flex items-center max-w-md mx-auto w-full z-10">
+      <div className="bg-tg-bg border-b border-tg-secondary-bg px-4 pb-3 safe-header flex items-center max-w-md mx-auto w-full z-10">
         <button onClick={() => navigate(-1)} className="p-1 mr-3 text-tg-hint active:opacity-70">
           <ArrowLeft size={22} />
         </button>
@@ -190,7 +190,7 @@ export default function Chat() {
       </div>
 
       {/* Message Input Footer Form */}
-      <div className="p-4 bg-tg-bg border-t border-tg-secondary-bg max-w-md mx-auto w-full pb-6">
+      <div className="px-4 pt-4 safe-footer bg-tg-bg border-t border-tg-secondary-bg max-w-md mx-auto w-full">
         <form onSubmit={handleSendMessage} className="flex space-x-2">
           <input
             type="text"

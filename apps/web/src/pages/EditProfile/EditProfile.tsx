@@ -120,7 +120,7 @@ export default function EditProfile() {
 
   return (
     <form onSubmit={handleSubmit} className="min-h-screen flex flex-col bg-tg-bg text-tg-text">
-      <div className="sticky top-0 bg-tg-bg z-10 px-4 py-3 border-b border-tg-secondary-bg flex items-center max-w-md mx-auto w-full">
+      <div className="sticky top-0 bg-tg-bg z-10 px-4 pb-3 safe-header border-b border-tg-secondary-bg flex items-center max-w-md mx-auto w-full">
         <button type="button" aria-label="Назад" onClick={() => navigate(-1)} className="p-2 -ml-2 mr-2 text-tg-hint">
           <ArrowLeft size={22} />
         </button>
@@ -196,7 +196,7 @@ export default function EditProfile() {
         <ChipGroup title="Интересы" items={interests} selectedIds={interestIds} onChange={setInterestIds} />
       </div>
 
-      <div className="sticky bottom-0 bg-tg-bg border-t border-tg-secondary-bg p-4 pb-6 max-w-md mx-auto w-full space-y-3">
+      <div className="sticky bottom-0 bg-tg-bg border-t border-tg-secondary-bg px-4 pt-4 safe-footer max-w-md mx-auto w-full space-y-3">
         {error && (
           <p role="alert" className="text-sm text-tg-destructive">
             {error}

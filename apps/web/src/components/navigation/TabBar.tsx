@@ -16,7 +16,7 @@ export default function TabBar() {
   ];
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-30 bg-tg-bg/95 backdrop-blur-md border-t border-tg-secondary-bg px-2 py-2 max-w-md mx-auto w-full flex justify-around items-center pb-5 shadow-lg">
+    <div className="fixed bottom-0 left-0 right-0 z-30 bg-tg-bg border-t border-tg-secondary-bg px-2 pt-2 safe-footer max-w-md mx-auto w-full flex justify-around items-center shadow-lg">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         // Simple check if tab path matches current location path

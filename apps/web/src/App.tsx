@@ -16,7 +16,7 @@ import TabBar from './components/navigation/TabBar.js';
 function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative min-h-screen flex flex-col">
-      <div className="flex-1 pb-16">
+      <div className="flex-1">
         {children}
       </div>
       <TabBar />

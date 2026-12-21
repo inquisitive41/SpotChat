@@ -16,6 +16,10 @@
   --tg-theme-header-bg-color: #ffffff;
   --tg-theme-accent-text-color: #2481cc;
   --tg-theme-destructive-text-color: #ff3b30;
+
+  /* In fullscreen Telegram draws its own buttons over the page, below the notch */
+  --safe-top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  --safe-bottom: var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 }
 
 /* Detect Dark Mode fallback if user prefers dark browser theme and no Telegram env is present */
@@ -56,5 +60,26 @@ body {
 }
 /* Keep the map attribution and logo above the fixed TabBar */
 .leaflet-bottom {
-  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(80px + var(--safe-bottom));
+}
+
+/* Spacing that keeps content clear of the notch, Telegram buttons and home indicator */
+.safe-header {
+  padding-top: calc(0.875rem + var(--safe-top));
+}
+.safe-page {
+  padding-top: calc(1.5rem + var(--safe-top));
+  padding-bottom: calc(1.5rem + var(--safe-bottom));
+}
+.safe-footer {
+  padding-bottom: max(1.25rem, calc(0.5rem + var(--safe-bottom)));
+}
+.safe-top-4 {
+  top: calc(1rem + var(--safe-top));
+}
+.safe-top-20 {
+  top: calc(5rem + var(--safe-top));
+}
+.safe-bottom-24 {
+  bottom: calc(6rem + var(--safe-bottom));
 }

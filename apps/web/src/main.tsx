@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App.tsx';
+import { initTelegramApp } from './telegram.js';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -14,10 +15,7 @@ const queryClient = new QueryClient({
 });
 
 // Initialize Telegram Web App SDK settings
-if (window.Telegram?.WebApp) {
-  window.Telegram.WebApp.ready();
-  window.Telegram.WebApp.expand();
-}
+initTelegramApp();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

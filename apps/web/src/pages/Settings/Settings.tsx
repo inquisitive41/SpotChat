@@ -105,7 +105,7 @@ export default function Settings() {
   return (
     <div className="min-h-screen flex flex-col bg-tg-bg text-tg-text">
       {/* Top Header */}
-      <div className="sticky top-0 bg-tg-bg/95 backdrop-blur-md z-10 px-4 py-3.5 border-b border-tg-secondary-bg flex justify-between items-center max-w-md mx-auto w-full">
+      <div className="sticky top-0 bg-tg-bg z-10 px-4 pb-3.5 safe-header border-b border-tg-secondary-bg flex justify-between items-center max-w-md mx-auto w-full">
         <div className="flex items-center space-x-2">
           <SettingsIcon className="text-tg-accent" size={22} />
           <h1 className="font-bold text-lg">Настройки приватности</h1>
@@ -255,7 +255,7 @@ export default function Settings() {
 
       {/* CONFIRM DELETE MODAL DIALOG */}
       {showDeleteModal && (
-        <div className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm flex items-center justify-center p-6">
+        <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm flex items-center justify-center p-6">
           <div className="w-full max-w-sm bg-tg-bg rounded-3xl p-6 shadow-2xl border border-tg-secondary-bg space-y-4">
             <div className="flex space-x-2.5 items-center text-tg-destructive pb-2 border-b border-tg-secondary-bg">
               <AlertTriangle size={20} />

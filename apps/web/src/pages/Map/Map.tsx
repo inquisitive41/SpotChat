@@ -188,8 +188,8 @@ export default function MapPage() {
       <div ref={mapContainerRef} className="w-full h-full z-0 absolute top-0 left-0" />
 
       {/* Top Floating Controls */}
-      <div className="absolute top-4 left-4 right-4 z-10 flex space-x-2 pointer-events-none">
-        <div className="flex-1 bg-tg-bg/90 backdrop-blur-md px-4 py-3 rounded-2xl shadow-lg border border-tg-secondary-bg flex items-center justify-between pointer-events-auto">
+      <div className="absolute safe-top-4 left-4 right-4 z-10 flex space-x-2 pointer-events-none">
+        <div className="flex-1 bg-tg-bg px-4 py-3 rounded-2xl shadow-lg border border-tg-secondary-bg flex items-center justify-between pointer-events-auto">
           <div className="flex items-center space-x-2">
             <Compass className="text-tg-accent animate-spin-slow" size={20} />
             <span className="font-bold text-sm">SPOT CHAT</span>
@@ -202,7 +202,7 @@ export default function MapPage() {
 
       {/* GPS Opt-In Banner */}
       {showGpsBanner && !coords ? (
-        <div className="absolute top-20 left-4 right-4 z-10 bg-tg-bg/95 backdrop-blur-md p-4 rounded-2xl shadow-xl border border-tg-secondary-bg space-y-3">
+        <div className="absolute safe-top-20 left-4 right-4 z-10 bg-tg-bg p-4 rounded-2xl shadow-xl border border-tg-secondary-bg space-y-3">
           <div className="flex items-start space-x-3">
             <div className="p-2 rounded-xl bg-tg-secondary-bg text-tg-accent">
               <MapPin size={20} />
@@ -223,16 +223,16 @@ export default function MapPage() {
           </button>
         </div>
       ) : (
-        <div className="absolute top-20 left-4 right-4 z-10">
+        <div className="absolute safe-top-20 left-4 right-4 z-10">
           <VisibilityNotice />
         </div>
       )}
 
       {/* Bottom Right Float Action Buttons */}
-      <div className="absolute right-4 bottom-24 z-10 flex flex-col space-y-2">
+      <div className="absolute right-4 safe-bottom-24 z-10 flex flex-col space-y-2">
         <button
           onClick={handleCenterOnMe}
-          className="p-3.5 bg-tg-bg/90 backdrop-blur-md text-tg-accent rounded-full shadow-lg border border-tg-secondary-bg active:scale-95 transition-transform focus:outline-none"
+          className="p-3.5 bg-tg-bg text-tg-accent rounded-full shadow-lg border border-tg-secondary-bg active:scale-95 transition-transform focus:outline-none"
         >
           <Compass size={24} />
         </button>
@@ -240,7 +240,7 @@ export default function MapPage() {
 
       {/* Selected User Preview (Bottom Sheet Card) */}
       {selectedUser && (
-        <div className="absolute bottom-24 left-4 right-4 z-20 bg-tg-bg/95 backdrop-blur-md rounded-3xl p-5 shadow-2xl border border-tg-secondary-bg space-y-4 transition-all duration-300 animate-slide-up">
+        <div className="absolute safe-bottom-24 left-4 right-4 z-20 bg-tg-bg rounded-3xl p-5 shadow-2xl border border-tg-secondary-bg space-y-4 transition-all duration-300 animate-slide-up">
           {/* Card Header Profile preview */}
           <div className="flex justify-between items-start">
             <div className="flex space-x-3.5">
@@ -331,7 +331,7 @@ export default function MapPage() {
 
       {/* REPORT MODAL DIALOG */}
       {showReportModal && selectedUser && (
-        <div className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm flex items-center justify-center p-6">
+        <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm flex items-center justify-center p-6">
           <div className="w-full max-w-sm bg-tg-bg rounded-3xl p-6 shadow-2xl border border-tg-secondary-bg space-y-4">
             <div className="flex justify-between items-center pb-2 border-b border-tg-secondary-bg">
               <h3 className="font-bold text-base flex items-center space-x-2 text-tg-destructive">

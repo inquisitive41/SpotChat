@@ -55,7 +55,7 @@ export default function Favorites() {
   return (
     <div className="min-h-screen flex flex-col bg-tg-bg text-tg-text">
       {/* Header */}
-      <div className="sticky top-0 bg-tg-bg/95 backdrop-blur-md z-10 px-4 py-3.5 border-b border-tg-secondary-bg flex items-center space-x-2 max-w-md mx-auto w-full">
+      <div className="sticky top-0 bg-tg-bg z-10 px-4 pb-3.5 safe-header border-b border-tg-secondary-bg flex items-center space-x-2 max-w-md mx-auto w-full">
         <Heart className="text-tg-destructive fill-tg-destructive" size={22} />
         <h1 className="font-bold text-lg">Избранные собеседники</h1>
       </div>

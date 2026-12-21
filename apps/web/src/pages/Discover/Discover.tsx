@@ -134,7 +134,7 @@ export default function Discover() {
   return (
     <div className="min-h-screen flex flex-col bg-tg-bg text-tg-text">
       {/* Sticky Top Header */}
-      <div className="sticky top-0 bg-tg-bg/95 backdrop-blur-md z-10 px-4 py-3.5 border-b border-tg-secondary-bg flex justify-between items-center max-w-md mx-auto w-full">
+      <div className="sticky top-0 bg-tg-bg z-10 px-4 pb-3.5 safe-header border-b border-tg-secondary-bg flex justify-between items-center max-w-md mx-auto w-full">
         <div className="flex items-center space-x-2">
           <Compass className="text-tg-accent animate-spin-slow" size={22} />
           <h1 className="font-bold text-lg">Поиск людей</h1>
@@ -345,12 +345,12 @@ export default function Discover() {
 
       {/* FILTER DRAWER SIDEBAR MODAL */}
       {showFilters && (
-        <div className="fixed inset-0 bg-black/55 backdrop-blur-sm z-30 flex justify-end">
+        <div className="fixed inset-0 bg-black/55 backdrop-blur-sm z-40 flex justify-end">
           {/* Backdrop click close */}
           <div className="absolute inset-0 z-0" onClick={() => setShowFilters(false)} />
 
           {/* Drawer Body container */}
-          <div className="relative z-10 w-full max-w-sm bg-tg-bg h-full flex flex-col justify-between p-6 shadow-2xl overflow-y-auto">
+          <div className="relative z-10 w-full max-w-sm bg-tg-bg h-full flex flex-col justify-between px-6 safe-page shadow-2xl overflow-y-auto">
             <div className="space-y-6">
               <div className="flex justify-between items-center pb-2 border-b border-tg-secondary-bg">
                 <h2 className="font-bold text-lg flex items-center space-x-2">
