@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
 from app.database.connection import get_db
 from app.models.models import Profile, Language, Interest, Goal, User
 from app.schemas.schemas import UpdateProfileDto
 from app.core.security import JWTBearer
+from app.services.photo_service import MAX_PHOTO_BYTES, delete_photo, is_jpeg, save_photo
 from app.services.profile_service import load_profile, serialize_profile
 from datetime import datetime
 
@@ -91,3 +92,53 @@ async def update_profile(
     # Reload to pick up database-side values and the new relations
     profile = await load_profile(db, user_id)
     return {"data": serialize_profile(profile)}
+
+@router.put("/me/photo")
+async def upload_photo(
+    request: Request,
+    user_id: int = Depends(JWTBearer()),
+    db: AsyncSession = Depends(get_db)
+):
+    # The client sends an already cropped JPEG as the raw request body
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_PHOTO_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail={"error": {"code": "PHOTO_TOO_LARGE", "message": "Photo must be 1 MB or smaller"}}
+            )
+    if not is_jpeg(bytes(data)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"error": {"code": "PHOTO_INVALID", "message": "Photo must be a JPEG image"}}
+        )
+
+    user = await get_user_or_404(db, user_id)
+    old_url = user.avatarUrl
+    user.avatarUrl = save_photo(user_id, bytes(data))
+    await db.commit()
+    delete_photo(old_url)
+    return {"data": {"avatarUrl": user.avatarUrl}}
+
+@router.delete("/me/photo")
+async def remove_photo(
+    user_id: int = Depends(JWTBearer()),
+    db: AsyncSession = Depends(get_db)
+):
+    # The Telegram photo, if any, comes back at the next login
+    user = await get_user_or_404(db, user_id)
+    old_url = user.avatarUrl
+    user.avatarUrl = None
+    await db.commit()
+    delete_photo(old_url)
+    return {"data": {"avatarUrl": None}}
+
+async def get_user_or_404(db: AsyncSession, user_id: int) -> User:
+    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": {"code": "USER_NOT_FOUND", "message": "User not found"}}
+        )
+    return user

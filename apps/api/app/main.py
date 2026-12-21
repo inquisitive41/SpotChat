@@ -5,6 +5,8 @@ from fastapi import FastAPI, Request, status, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import auth, profiles, locations, discovery, social, chats, telegram
+from fastapi.staticfiles import StaticFiles
+from app.services.photo_service import MEDIA_DIR
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -124,6 +126,9 @@ app.include_router(discovery.router, prefix=v1_prefix)
 app.include_router(social.router, prefix=v1_prefix)
 app.include_router(chats.router, prefix=v1_prefix)
 app.include_router(telegram.router, prefix=v1_prefix)
+
+# nginx serves /media/ itself in production
+app.mount("/media", StaticFiles(directory=MEDIA_DIR, check_dir=False), name="media")
 
 @app.get("/")
 async def root():

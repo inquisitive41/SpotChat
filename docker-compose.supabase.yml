@@ -5,6 +5,11 @@ services:
       context: ./apps/api
     restart: unless-stopped
     env_file: .env
+    # Uploaded photos; must be writable by uid 1000 and served by nginx at /media/
+    environment:
+      MEDIA_DIR: /media
+    volumes:
+      - ./media:/media
     # The direct Supabase host is IPv6-only and the default Docker bridge has no
     # IPv6, so the API shares the host network and listens on loopback only.
     network_mode: host

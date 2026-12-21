@@ -34,6 +34,10 @@ Thumbs.db
 # TypeScript build info
 *.tsbuildinfo
 
+# Uploaded photos
+/media/
+/apps/api/media/
+
 # Frontend/Vite files
 .vite/
 

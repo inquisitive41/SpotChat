@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import PhotoPicker from '../../components/profile/PhotoPicker.js';
 import { useAuthStore } from '../../store/auth.store.js';
 
 interface CatalogItem {
@@ -127,6 +128,8 @@ export default function EditProfile() {
       </div>
 
       <div className="flex-1 max-w-md mx-auto w-full px-4 py-6 space-y-6">
+        <PhotoPicker />
+
         <label className="block space-y-2">
           <span className="text-sm font-semibold text-tg-hint px-1">Имя</span>
           <input

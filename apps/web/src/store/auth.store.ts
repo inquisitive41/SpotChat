@@ -27,7 +27,7 @@ interface User {
   username?: string;
   firstName: string;
   lastName?: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
   displayName: string;
   profile?: Profile | null;
 }

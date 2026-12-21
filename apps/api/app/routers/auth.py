@@ -6,6 +6,7 @@ from app.database.connection import get_db
 from app.models.models import User, Profile, UserStatus
 from app.schemas.schemas import TelegramLoginDto
 from app.core.security import verify_telegram_init_data, create_access_token
+from app.services.photo_service import is_uploaded_photo
 from app.services.profile_service import load_profile, serialize_profile
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -36,7 +37,9 @@ async def telegram_login(payload: TelegramLoginDto, db: AsyncSession = Depends(g
         user.username = tg_user.get("username")
         user.firstName = tg_user.get("first_name", "")
         user.lastName = tg_user.get("last_name")
-        user.avatarUrl = tg_user.get("photo_url")
+        # A photo uploaded in the app takes precedence over the Telegram one
+        if not is_uploaded_photo(user.avatarUrl):
+            user.avatarUrl = tg_user.get("photo_url")
         user.lastSeenAt = datetime.utcnow()
         
         # Auto-recover profile if missing
