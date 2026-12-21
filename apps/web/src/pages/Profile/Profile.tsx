@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store.js';
+import { showConfirm } from '../../telegram.js';
 import {
   User as UserIcon,
   Settings,
@@ -33,9 +34,8 @@ export default function ProfilePage() {
     }
   };
 
-  const handleLogout = () => {
-    const confirm = window.confirm('Вы действительно хотите выйти из аккаунта?');
-    if (confirm) {
+  const handleLogout = async () => {
+    if (await showConfirm('Вы действительно хотите выйти из аккаунта?')) {
       logout();
       navigate('/onboarding');
     }

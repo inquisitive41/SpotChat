@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import type { FormEvent } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import BackButton from '../../components/navigation/BackButton.js';
 import PhotoPicker from '../../components/profile/PhotoPicker.js';
 import { useAuthStore } from '../../store/auth.store.js';
 
@@ -121,9 +121,7 @@ export default function EditProfile() {
   return (
     <form onSubmit={handleSubmit} className="min-h-screen flex flex-col bg-tg-bg text-tg-text">
       <div className="sticky top-0 bg-tg-bg z-10 px-4 pb-3 safe-header border-b border-tg-secondary-bg flex items-center max-w-md mx-auto w-full">
-        <button type="button" aria-label="Назад" onClick={() => navigate(-1)} className="p-2 -ml-2 mr-2 text-tg-hint">
-          <ArrowLeft size={22} />
-        </button>
+        <BackButton />
         <h1 className="font-bold text-lg">Моя анкета</h1>
       </div>
 

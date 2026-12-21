@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Map, Compass, MessageSquare, Heart, User } from 'lucide-react';
+import { hapticTap } from '../../telegram.js';
 
 export default function TabBar() {
   const navigate = useNavigate();
@@ -25,7 +26,10 @@ export default function TabBar() {
         return (
           <button
             key={tab.path}
-            onClick={() => navigate(tab.path)}
+            onClick={() => {
+              hapticTap();
+              navigate(tab.path);
+            }}
             className={`flex flex-col items-center space-y-1 py-1.5 px-3 rounded-2xl active:scale-95 transition-all duration-100 ${
               isActive ? 'text-tg-accent' : 'text-tg-hint hover:text-tg-text'
             }`}

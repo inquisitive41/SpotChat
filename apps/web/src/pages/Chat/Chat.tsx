@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store.js';
-import { ArrowLeft, Send, AlertCircle } from 'lucide-react';
+import BackButton from '../../components/navigation/BackButton.js';
+import { hapticTap, showAlert } from '../../telegram.js';
+import { Send, AlertCircle } from 'lucide-react';
 
 interface Message {
   id: number;
@@ -21,7 +23,6 @@ export default function Chat() {
   const { id } = useParams<{ id: string }>();
   const conversationId = parseInt(id || '0', 10);
 
-  const navigate = useNavigate();
   const { user: currentUser } = useAuthStore();
 
   // States
@@ -96,6 +97,7 @@ export default function Chat() {
     const messageText = inputText;
     setInputText('');
     setIsSending(true);
+    hapticTap();
 
     try {
       const response = await axios.post(`/chats/${conversationId}/messages`, {
@@ -108,7 +110,7 @@ export default function Chat() {
       console.error('Failed to send message:', err);
       setInputText(messageText); // restore text if send failed
       if (err.response?.status === 403) {
-        alert('Невозможно отправить сообщение: вы заблокированы или заблокировали этого пользователя.');
+        showAlert('Невозможно отправить сообщение: вы заблокированы или заблокировали этого пользователя.');
       }
     } finally {
       setIsSending(false);
@@ -119,9 +121,7 @@ export default function Chat() {
     <div className="h-screen flex flex-col bg-tg-bg text-tg-text">
       {/* Top Navbar */}
       <div className="bg-tg-bg border-b border-tg-secondary-bg px-4 pb-3 safe-header flex items-center max-w-md mx-auto w-full z-10">
-        <button onClick={() => navigate(-1)} className="p-1 mr-3 text-tg-hint active:opacity-70">
-          <ArrowLeft size={22} />
-        </button>
+        <BackButton />
 
         {recipient && (
           <div className="flex items-center space-x-3 overflow-hidden">

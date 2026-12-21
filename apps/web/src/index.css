@@ -6,6 +6,9 @@
 
 /* Custom Telegram WebApp variables fallbacks when tested outside Telegram (Desktop browser) */
 :root {
+  /* Native pickers and scrollbars follow the Telegram theme too */
+  color-scheme: var(--tg-color-scheme, light dark);
+
   --tg-theme-bg-color: #ffffff;
   --tg-theme-text-color: #000000;
   --tg-theme-hint-color: #707579;

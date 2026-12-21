@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { showAlert, showConfirm } from '../../telegram.js';
 import axios from 'axios';
 import VisibilityNotice from '../../components/profile/VisibilityNotice.js';
 import { useStartChat } from '../../hooks/useStartChat.js';
@@ -147,7 +148,7 @@ export default function MapPage() {
   const handleBlockUser = async () => {
     if (!selectedUser) return;
 
-    const confirmBlock = window.confirm(`Вы уверены, что хотите заблокировать ${selectedUser.displayName}?`);
+    const confirmBlock = await showConfirm(`Вы уверены, что хотите заблокировать ${selectedUser.displayName}?`);
     if (!confirmBlock) return;
 
     try {
@@ -155,7 +156,7 @@ export default function MapPage() {
       // Remove blocked user marker and close sheet
       setUsers(users.filter((u) => u.id !== selectedUser.id));
       setSelectedUser(null);
-      alert('Пользователь заблокирован');
+      showAlert('Пользователь заблокирован');
     } catch (err) {
       console.error('Failed to block user:', err);
     }
@@ -172,7 +173,7 @@ export default function MapPage() {
       });
       setShowReportModal(false);
       setReportComment('');
-      alert('Жалоба успешно отправлена. Модераторы проверят профиль.');
+      showAlert('Жалоба успешно отправлена. Модераторы проверят профиль.');
     } catch (err) {
       console.error('Failed to submit report:', err);
     } finally {

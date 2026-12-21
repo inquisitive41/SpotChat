@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useAuthStore } from '../../store/auth.store.js';
+import BackButton from '../../components/navigation/BackButton.js';
+import { showAlert } from '../../telegram.js';
 import {
   Settings as SettingsIcon,
   Eye,
@@ -67,7 +69,7 @@ export default function Settings() {
         setTrackingEnabled(user.profile.trackingEnabled);
         setTrackingInterval(user.profile.trackingInterval);
       }
-      alert('Не удалось сохранить настройки. Попробуйте ещё раз.');
+      showAlert('Не удалось сохранить настройки. Попробуйте ещё раз.');
     } finally {
       setIsSaving(false);
     }
@@ -94,7 +96,7 @@ export default function Settings() {
     try {
       await axios.delete('/me/location/history');
       setShowDeleteModal(false);
-      alert('История ваших перемещений полностью стерта.');
+      showAlert('История ваших перемещений полностью стерта.');
     } catch (err) {
       console.error('Failed to wipe location history:', err);
     } finally {
@@ -107,6 +109,7 @@ export default function Settings() {
       {/* Top Header */}
       <div className="sticky top-0 bg-tg-bg z-10 px-4 pb-3.5 safe-header border-b border-tg-secondary-bg flex justify-between items-center max-w-md mx-auto w-full">
         <div className="flex items-center space-x-2">
+          <BackButton />
           <SettingsIcon className="text-tg-accent" size={22} />
           <h1 className="font-bold text-lg">Настройки приватности</h1>
         </div>

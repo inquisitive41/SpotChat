@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from datetime import datetime
+from typing import Optional
 from app.database.connection import get_db
 from app.models.models import User, Profile, UserStatus
 from app.schemas.schemas import TelegramLoginDto
@@ -10,6 +11,9 @@ from app.services.photo_service import is_uploaded_photo
 from app.services.profile_service import load_profile, serialize_profile
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+def default_display_name(username: Optional[str], first_name: Optional[str]) -> str:
+    return username or first_name or "User"
 
 @router.post("/telegram")
 async def telegram_login(payload: TelegramLoginDto, db: AsyncSession = Depends(get_db)):
@@ -27,6 +31,7 @@ async def telegram_login(payload: TelegramLoginDto, db: AsyncSession = Depends(g
 
     tg_user = validation["user"]
     tg_id = int(tg_user["id"])
+    display_name = default_display_name(tg_user.get("username"), tg_user.get("first_name"))
 
     # Upsert user record
     user_query = await db.execute(select(User).where(User.telegramId == tg_id))
@@ -34,6 +39,7 @@ async def telegram_login(payload: TelegramLoginDto, db: AsyncSession = Depends(g
 
     if user:
         # Update user metadata
+        old_display_name = default_display_name(user.username, user.firstName)
         user.username = tg_user.get("username")
         user.firstName = tg_user.get("first_name", "")
         user.lastName = tg_user.get("last_name")
@@ -48,9 +54,12 @@ async def telegram_login(payload: TelegramLoginDto, db: AsyncSession = Depends(g
         if not existing_profile:
             new_profile = Profile(
                 userId=user.id,
-                displayName=tg_user.get("username") or tg_user.get("first_name", "User"),
+                displayName=display_name,
             )
             db.add(new_profile)
+        elif existing_profile.displayName == old_display_name:
+            # Follow Telegram until the user picks a name of their own
+            existing_profile.displayName = display_name
     else:
         # Create new user
         user = User(
@@ -66,7 +75,7 @@ async def telegram_login(payload: TelegramLoginDto, db: AsyncSession = Depends(g
         # Auto create default profile
         profile = Profile(
             userId=user.id,
-            displayName=tg_user.get("username") or tg_user.get("first_name", "User"),
+            displayName=display_name,
         )
         db.add(profile)
 

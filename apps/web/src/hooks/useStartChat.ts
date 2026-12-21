@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { showAlert } from '../telegram.js';
 
 /** Opens the chat with a user, creating the conversation on first contact. */
 export function useStartChat() {
@@ -16,7 +17,7 @@ export function useStartChat() {
       navigate(`/chats/${response.data.data.id}`);
     } catch (err: any) {
       console.error('Failed to start chat:', err);
-      alert(
+      showAlert(
         err.response?.status === 403
           ? 'Невозможно начать диалог: вы заблокированы или заблокировали этого пользователя.'
           : 'Не удалось открыть диалог. Попробуйте ещё раз.'

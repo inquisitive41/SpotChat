@@ -3,6 +3,7 @@ import axios from 'axios';
 import VisibilityNotice from '../../components/profile/VisibilityNotice.js';
 import { useStartChat } from '../../hooks/useStartChat.js';
 import { useLocation } from '../../hooks/useLocation.js';
+import { useNativeBack } from '../../hooks/useNativeBack.js';
 import { useAuthStore } from '../../store/auth.store.js';
 import {
   Compass,
@@ -54,6 +55,7 @@ export default function Discover() {
 
   // Filters State
   const [showFilters, setShowFilters] = useState(false);
+  useNativeBack(showFilters ? () => setShowFilters(false) : null);
   const [radius, setRadius] = useState<number>(10);
   const [selectedLanguageId, setSelectedLanguageId] = useState<number | null>(null);
   const [selectedGoalId, setSelectedGoalId] = useState<number | null>(null);
