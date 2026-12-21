@@ -63,6 +63,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Собрать API образ
         run: docker build --tag spotchat-api:ci apps/api
+      - name: Собрать web образ
+        run: docker build --tag spotchat-web:ci apps/web
 
   publish:
     name: Опубликовать API образ
