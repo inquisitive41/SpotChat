@@ -1,6 +1,26 @@
 import { create } from 'zustand';
 import axios from 'axios';
 
+interface CatalogItem {
+  id: number;
+  name: string;
+}
+
+export interface Profile {
+  displayName: string;
+  bio?: string | null;
+  birthDate?: string | null;
+  country?: string | null;
+  city?: string | null;
+  locationVisibility: 'HIDDEN' | 'APPROXIMATE' | 'EXACT';
+  isVisible: boolean;
+  trackingEnabled: boolean;
+  trackingInterval: number;
+  languages: CatalogItem[];
+  interests: CatalogItem[];
+  goals: CatalogItem[];
+}
+
 interface User {
   id: number;
   telegramId: string;
@@ -9,15 +29,7 @@ interface User {
   lastName?: string;
   avatarUrl?: string;
   displayName: string;
-  profile?: {
-    displayName: string;
-    bio?: string;
-    birthDate?: string;
-    country?: string;
-    city?: string;
-    locationVisibility: 'HIDDEN' | 'APPROXIMATE' | 'EXACT';
-    isVisible: boolean;
-  } | null;
+  profile?: Profile | null;
 }
 
 interface AuthState {
@@ -28,6 +40,7 @@ interface AuthState {
   error: string | null;
   authenticate: () => Promise<void>;
   updateUser: (updatedUser: User) => void;
+  updateProfile: (changes: Partial<Profile>) => void;
   logout: () => void;
 }
 
@@ -84,6 +97,15 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   updateUser: (updatedUser: User) => {
     set({ user: updatedUser });
+  },
+
+  // Merges saved changes locally. authenticate() would show the full-screen loader again.
+  updateProfile: (changes: Partial<Profile>) => {
+    set((state) => {
+      if (!state.user?.profile) return {};
+      const profile = { ...state.user.profile, ...changes };
+      return { user: { ...state.user, displayName: profile.displayName, profile } };
+    });
   },
 
   logout: () => {

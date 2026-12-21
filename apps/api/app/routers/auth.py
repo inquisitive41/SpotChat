@@ -6,6 +6,7 @@ from app.database.connection import get_db
 from app.models.models import User, Profile, UserStatus
 from app.schemas.schemas import TelegramLoginDto
 from app.core.security import verify_telegram_init_data, create_access_token
+from app.services.profile_service import load_profile, serialize_profile
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -74,11 +75,7 @@ async def telegram_login(payload: TelegramLoginDto, db: AsyncSession = Depends(g
         .where(User.id == user.id)
     )
     user = user_query.scalar_one()
-    profile_query = await db.execute(
-        select(Profile)
-        .where(Profile.userId == user.id)
-    )
-    profile = profile_query.scalar_one_or_none()
+    profile = await load_profile(db, user.id)
 
     # Generate JWT token
     token = create_access_token(user.id)
@@ -94,15 +91,7 @@ async def telegram_login(payload: TelegramLoginDto, db: AsyncSession = Depends(g
                 "lastName": user.lastName,
                 "avatarUrl": user.avatarUrl,
                 "displayName": profile.displayName if profile else user.firstName,
-                "profile": {
-                    "displayName": profile.displayName,
-                    "bio": profile.bio,
-                    "birthDate": profile.birthDate.isoformat() if profile.birthDate else None,
-                    "country": profile.country,
-                    "city": profile.city,
-                    "locationVisibility": profile.locationVisibility,
-                    "isVisible": profile.isVisible,
-                } if profile else None,
+                "profile": serialize_profile(profile) if profile else None,
             }
         }
     }

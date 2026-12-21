@@ -7,11 +7,11 @@ class TelegramLoginDto(BaseModel):
     initData: str
 
 class UpdateProfileDto(BaseModel):
-    displayName: Optional[str] = None
-    bio: Optional[str] = None
+    displayName: Optional[str] = Field(None, min_length=1, max_length=50)
+    bio: Optional[str] = Field(None, max_length=500)
     birthDate: Optional[str] = None
-    country: Optional[str] = None
-    city: Optional[str] = None
+    country: Optional[str] = Field(None, max_length=100)
+    city: Optional[str] = Field(None, max_length=100)
     locationVisibility: Optional[str] = None
     isVisible: Optional[bool] = None
     languageIds: Optional[List[int]] = None

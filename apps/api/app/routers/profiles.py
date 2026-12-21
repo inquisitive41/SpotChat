@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
-from sqlalchemy.orm import selectinload
 from app.database.connection import get_db
 from app.models.models import Profile, Language, Interest, Goal, User
 from app.schemas.schemas import UpdateProfileDto
 from app.core.security import JWTBearer
+from app.services.profile_service import load_profile, serialize_profile
 from datetime import datetime
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
@@ -35,18 +35,7 @@ async def update_profile(
     db: AsyncSession = Depends(get_db)
 ):
     # Fetch user profile
-    # Relations are loaded eagerly: replacing them below would otherwise trigger a
-    # lazy load, which async sessions do not support.
-    profile_query = await db.execute(
-        select(Profile)
-        .where(Profile.userId == user_id)
-        .options(
-            selectinload(Profile.languages),
-            selectinload(Profile.interests),
-            selectinload(Profile.goals),
-        )
-    )
-    profile = profile_query.scalar_one_or_none()
+    profile = await load_profile(db, user_id)
     if not profile:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -99,46 +88,6 @@ async def update_profile(
 
     await db.commit()
     
-    # Reload relation fields to construct response payload
-    await db.refresh(profile)
-    
-    # Load explicit lists
-    lang_list_res = await db.execute(
-        select(Language.id, Language.code, Language.name)
-        .join(Profile.languages)
-        .where(Profile.id == profile.id)
-    )
-    langs = lang_list_res.all()
-    
-    int_list_res = await db.execute(
-        select(Interest.id, Interest.name, Interest.category)
-        .join(Profile.interests)
-        .where(Profile.id == profile.id)
-    )
-    ints = int_list_res.all()
-    
-    goal_list_res = await db.execute(
-        select(Goal.id, Goal.code, Goal.name)
-        .join(Profile.goals)
-        .where(Profile.id == profile.id)
-    )
-    goals_list = goal_list_res.all()
-
-    return {
-        "data": {
-            "id": profile.id,
-            "userId": profile.userId,
-            "displayName": profile.displayName,
-            "bio": profile.bio,
-            "birthDate": profile.birthDate.isoformat() if profile.birthDate else None,
-            "country": profile.country,
-            "city": profile.city,
-            "locationVisibility": profile.locationVisibility,
-            "isVisible": profile.isVisible,
-            "createdAt": profile.createdAt.isoformat() if profile.createdAt else None,
-            "updatedAt": profile.updatedAt.isoformat() if profile.updatedAt else None,
-            "languages": [{"id": l[0], "code": l[1], "name": l[2]} for l in langs],
-            "interests": [{"id": i[0], "name": i[1], "category": i[2]} for i in ints],
-            "goals": [{"id": g[0], "code": g[1], "name": g[2]} for g in goals_list],
-        }
-    }
+    # Reload to pick up database-side values and the new relations
+    profile = await load_profile(db, user_id)
+    return {"data": serialize_profile(profile)}

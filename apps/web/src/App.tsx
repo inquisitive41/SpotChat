@@ -9,6 +9,7 @@ import Chats from './pages/Chats/Chats.js';
 import Chat from './pages/Chat/Chat.js';
 import Settings from './pages/Settings/Settings.js';
 import ProfilePage from './pages/Profile/Profile.js';
+import EditProfile from './pages/EditProfile/EditProfile.js';
 import TabBar from './components/navigation/TabBar.js';
 
 // Layout wrapper for authenticated pages that should display the bottom navigation bar
@@ -130,6 +131,12 @@ export default function App() {
         />
 
         {/* Standalone pages (no TabBar) */}
+        <Route
+          path="/profile/edit"
+          element={
+            !needsOnboarding ? <EditProfile /> : <Navigate to="/onboarding" replace />
+          }
+        />
         <Route
           path="/chats/:id"
           element={

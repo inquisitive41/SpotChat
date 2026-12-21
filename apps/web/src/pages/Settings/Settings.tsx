@@ -15,7 +15,7 @@ import {
 type Visibility = 'HIDDEN' | 'APPROXIMATE' | 'EXACT';
 
 export default function Settings() {
-  const { user, authenticate } = useAuthStore();
+  const { user, updateProfile } = useAuthStore();
 
   // Settings State
   const [visibility, setVisibility] = useState<Visibility>('HIDDEN');
@@ -51,13 +51,23 @@ export default function Settings() {
         trackingInterval: newInterval,
       });
 
-      // Refetch user context to sync Zustand store
-      await authenticate();
+      updateProfile({
+        locationVisibility: newVisibility,
+        trackingEnabled: newTracking,
+        trackingInterval: newInterval,
+      });
 
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
     } catch (err) {
       console.error('Failed to save settings:', err);
+      // Show the values that are really saved
+      if (user?.profile) {
+        setVisibility(user.profile.locationVisibility);
+        setTrackingEnabled(user.profile.trackingEnabled);
+        setTrackingInterval(user.profile.trackingInterval);
+      }
+      alert('Не удалось сохранить настройки. Попробуйте ещё раз.');
     } finally {
       setIsSaving(false);
     }

@@ -10,11 +10,11 @@ import {
   EyeOff,
   LogOut,
   MapPin,
-  Sparkles,
+  Pencil,
 } from 'lucide-react';
 
 export default function ProfilePage() {
-  const { user, authenticate, logout } = useAuthStore();
+  const { user, updateProfile, logout } = useAuthStore();
   const navigate = useNavigate();
   const [isUpdating, setIsUpdating] = useState(false);
 
@@ -23,10 +23,9 @@ export default function ProfilePage() {
     setIsUpdating(true);
     try {
       // Toggle isVisible boolean on backend via standard profile update PATCH /profiles/me
-      await axios.patch('/profiles/me', {
-        isVisible: !user.profile.isVisible,
-      });
-      await authenticate(); // refresh local context
+      const isVisible = !user.profile.isVisible;
+      await axios.patch('/profiles/me', { isVisible });
+      updateProfile({ isVisible });
     } catch (err) {
       console.error('Failed to toggle visibility:', err);
     } finally {
@@ -43,6 +42,15 @@ export default function ProfilePage() {
   };
 
   if (!user) return null;
+
+  const profile = user.profile;
+  const location = [profile?.city, profile?.country].filter(Boolean).join(', ');
+  const sections = [
+    { title: 'Языки', items: profile?.languages ?? [] },
+    { title: 'Цели общения', items: profile?.goals ?? [] },
+    { title: 'Интересы', items: profile?.interests ?? [] },
+  ].filter((section) => section.items.length > 0);
+  const isIncomplete = !profile?.bio || !location || sections.length < 3;
 
   return (
     <div className="min-h-screen flex flex-col bg-tg-bg text-tg-text">
@@ -79,12 +87,26 @@ export default function ProfilePage() {
           </div>
 
           {/* Location details */}
-          {(user.profile?.city || user.profile?.country) && (
+          {location && (
             <p className="text-xs text-tg-hint flex items-center space-x-1 justify-center">
               <MapPin size={12} className="text-tg-accent" />
-              <span>{`${user.profile.city || ''}, ${user.profile.country || ''}`}</span>
+              <span>{location}</span>
             </p>
           )}
+
+          {isIncomplete && (
+            <p className="text-xs text-tg-hint leading-relaxed">
+              Расскажите о себе, чтобы вас было проще найти по языку, целям и интересам.
+            </p>
+          )}
+
+          <button
+            onClick={() => navigate('/profile/edit')}
+            className="btn-primary py-3 text-sm flex items-center justify-center space-x-2"
+          >
+            <Pencil size={16} />
+            <span>{isIncomplete ? 'Заполнить анкету' : 'Редактировать анкету'}</span>
+          </button>
         </div>
 
         {/* Bio Section */}
@@ -96,6 +118,20 @@ export default function ProfilePage() {
             </div>
           </div>
         )}
+
+        {/* Languages, goals and interests */}
+        {sections.map((section) => (
+          <div key={section.title} className="space-y-2">
+            <h3 className="text-xs font-bold text-tg-hint uppercase tracking-wider px-1">{section.title}</h3>
+            <div className="flex flex-wrap gap-2">
+              {section.items.map((item) => (
+                <span key={item.id} className="px-3 py-1.5 rounded-full bg-tg-secondary-bg text-xs font-medium">
+                  {item.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
 
         {/* Visibility Card Switcher */}
         <button
