@@ -7,15 +7,15 @@ async function main() {
 
   // 1. Seed Languages
   const languages = [
-    { code: 'ru', name: 'Russian' },
-    { code: 'en', name: 'English' },
-    { code: 'es', name: 'Spanish' },
-    { code: 'de', name: 'German' },
-    { code: 'fr', name: 'French' },
-    { code: 'tr', name: 'Turkish' },
-    { code: 'zh', name: 'Chinese' },
-    { code: 'uz', name: 'Uzbek' },
-    { code: 'ar', name: 'Arabic' },
+    { code: 'ru', name: 'Русский' },
+    { code: 'en', name: 'Английский' },
+    { code: 'es', name: 'Испанский' },
+    { code: 'de', name: 'Немецкий' },
+    { code: 'fr', name: 'Французский' },
+    { code: 'tr', name: 'Турецкий' },
+    { code: 'zh', name: 'Китайский' },
+    { code: 'uz', name: 'Узбекский' },
+    { code: 'ar', name: 'Арабский' },
   ];
 
   console.log('Seeding Languages...');
@@ -29,15 +29,15 @@ async function main() {
 
   // 2. Seed Goals
   const goals = [
-    { code: 'friendship', name: 'Friendship' },
-    { code: 'dating', name: 'Dating' },
-    { code: 'travel', name: 'Travel Partner' },
-    { code: 'language_exchange', name: 'Language Exchange' },
-    { code: 'local_help', name: 'Local Help / Guide' },
-    { code: 'business_networking', name: 'Business Networking' },
-    { code: 'sports', name: 'Sports & Activities' },
-    { code: 'events', name: 'Going to Events' },
-    { code: 'other', name: 'Other' },
+    { code: 'friendship', name: 'Дружба' },
+    { code: 'dating', name: 'Знакомства' },
+    { code: 'travel', name: 'Попутчики' },
+    { code: 'language_exchange', name: 'Языковой обмен' },
+    { code: 'local_help', name: 'Помощь на месте / гид' },
+    { code: 'business_networking', name: 'Деловые контакты' },
+    { code: 'sports', name: 'Спорт и активный отдых' },
+    { code: 'events', name: 'Совместный поход на мероприятия' },
+    { code: 'other', name: 'Другое' },
   ];
 
   console.log('Seeding Goals...');
@@ -51,20 +51,20 @@ async function main() {
 
   // 3. Seed Interests
   const interests = [
-    { name: 'travel', category: 'lifestyle' },
-    { name: 'music', category: 'hobbies' },
-    { name: 'movies', category: 'hobbies' },
-    { name: 'gaming', category: 'hobbies' },
-    { name: 'sport', category: 'health' },
-    { name: 'programming', category: 'tech' },
-    { name: 'startups', category: 'business' },
-    { name: 'photography', category: 'art' },
-    { name: 'food', category: 'lifestyle' },
-    { name: 'cars', category: 'lifestyle' },
-    { name: 'books', category: 'hobbies' },
-    { name: 'hiking', category: 'lifestyle' },
-    { name: 'nightlife', category: 'lifestyle' },
-    { name: 'culture', category: 'art' },
+    { name: 'Путешествия', category: 'lifestyle' },
+    { name: 'Музыка', category: 'hobbies' },
+    { name: 'Кино', category: 'hobbies' },
+    { name: 'Игры', category: 'hobbies' },
+    { name: 'Спорт', category: 'health' },
+    { name: 'Программирование', category: 'tech' },
+    { name: 'Стартапы', category: 'business' },
+    { name: 'Фотография', category: 'art' },
+    { name: 'Еда', category: 'lifestyle' },
+    { name: 'Автомобили', category: 'lifestyle' },
+    { name: 'Книги', category: 'hobbies' },
+    { name: 'Походы', category: 'lifestyle' },
+    { name: 'Ночная жизнь', category: 'lifestyle' },
+    { name: 'Культура', category: 'art' },
   ];
 
   console.log('Seeding Interests...');
