@@ -54,3 +54,7 @@ body {
 .input-field {
   @apply w-full px-4 py-3 bg-tg-secondary-bg text-tg-text rounded-xl border border-transparent focus:border-tg-link focus:outline-none transition-all placeholder:text-tg-hint placeholder:opacity-70;
 }
+/* Keep the map attribution and logo above the fixed TabBar */
+.leaflet-bottom {
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+}

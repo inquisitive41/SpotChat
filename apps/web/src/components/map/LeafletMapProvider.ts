@@ -1,6 +1,23 @@
 import L from 'leaflet';
 import { MapProvider, MapOptions, DiscoveryUser, ViewportBounds } from './MapProvider.js';
 
+const OSM_ATTRIBUTION =
+  '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a>';
+
+// The key ends up in the public bundle, so it must be restricted by origin in MapTiler.
+// Without a key the map falls back to CARTO tiles.
+const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY as string | undefined;
+
+const TILES = MAPTILER_KEY
+  ? {
+      url: `https://api.maptiler.com/maps/streets-v2/256/{z}/{x}/{y}{r}.png?key=${MAPTILER_KEY}`,
+      attribution: `<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">&copy; MapTiler</a> ${OSM_ATTRIBUTION}`,
+    }
+  : {
+      url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      attribution: `${OSM_ATTRIBUTION} <a href="https://carto.com/attributions" target="_blank" rel="noopener">&copy; CARTO</a>`,
+    };
+
 export class LeafletMapProvider implements MapProvider {
   private map: L.Map | null = null;
   private currentUserMarker: L.Marker | null = null;
@@ -13,13 +30,26 @@ export class LeafletMapProvider implements MapProvider {
     // Create Leaflet map instance
     this.map = L.map(container, {
       zoomControl: false, // Position custom zoom buttons or hide to look cleaner
-      attributionControl: false, // Clean look for mobile
+      attributionControl: false, // Added below without the Leaflet prefix
     }).setView(options.center, options.zoom);
 
-    // Add OpenStreetMap tile layer (clean CartoDB Voyager or OSM standard)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-    }).addTo(this.map);
+    // Map data licenses require visible attribution
+    L.control.attribution({ prefix: false }).addTo(this.map);
+    L.tileLayer(TILES.url, { maxZoom: 19, attribution: TILES.attribution }).addTo(this.map);
+
+    if (MAPTILER_KEY) {
+      // The MapTiler logo is required on the free plan
+      const logo = new L.Control({ position: 'bottomleft' });
+      logo.onAdd = () => {
+        const link = L.DomUtil.create('a');
+        link.href = 'https://www.maptiler.com';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.innerHTML = '<img src="https://api.maptiler.com/resources/logo.svg" alt="MapTiler" width="80" />';
+        return link;
+      };
+      logo.addTo(this.map);
+    }
 
     // Bind map movement listeners
     this.map.on('moveend', () => {
