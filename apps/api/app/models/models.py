@@ -219,3 +219,26 @@ class MessageReaction(Base):
     userId = Column(Integer, ForeignKey("User.id", ondelete="CASCADE"), primary_key=True)
     emoji = Column(String(16), nullable=False)
     createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+class LiveStream(Base):
+    """A live broadcast; added by app/database/migrations.py"""
+    __tablename__ = "LiveStream"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    hostId = Column(Integer, ForeignKey("User.id", ondelete="CASCADE"), nullable=False)
+    title = Column(String(100), nullable=False, default="")
+    roomName = Column(String(64), nullable=False, unique=True)
+    status = Column(String(16), nullable=False, default="LIVE")
+    startedAt = Column(DateTime, nullable=False, default=datetime.utcnow)
+    endedAt = Column(DateTime, nullable=True)
+    lastHeartbeatAt = Column(DateTime, nullable=False, default=datetime.utcnow)
+    viewers = Column(Integer, nullable=False, default=0)
+    peakViewers = Column(Integer, nullable=False, default=0)
+
+class LiveStreamBan(Base):
+    """A viewer the host removed from a stream"""
+    __tablename__ = "LiveStreamBan"
+
+    streamId = Column(Integer, ForeignKey("LiveStream.id", ondelete="CASCADE"), primary_key=True)
+    userId = Column(Integer, ForeignKey("User.id", ondelete="CASCADE"), primary_key=True)
+    createdAt = Column(DateTime, nullable=False, default=datetime.utcnow)

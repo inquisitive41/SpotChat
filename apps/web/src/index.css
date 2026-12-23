@@ -155,3 +155,17 @@ body {
   60% { transform: scale(1.2); }
   100% { transform: scale(1); }
 }
+
+/* Live stream reactions float up from the bottom right */
+@keyframes live-float {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  10% { transform: translateY(-20px) scale(1.1); opacity: 1; }
+  100% { transform: translateY(-260px) scale(1); opacity: 0; }
+}
+.live-float {
+  animation: live-float 2.4s ease-out forwards;
+}
+.live-chat-mask {
+  mask-image: linear-gradient(to bottom, transparent 0, black 30%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 30%);
+}

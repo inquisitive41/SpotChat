@@ -22,6 +22,7 @@ if TEST_DB:
     from app.database.connection import engine
     from app.database.migrations import run_migrations
     from app.main import app
+    from app.routers import live
     from app.services import chat_media
 
 
@@ -57,6 +58,8 @@ async def _exec(sql: str) -> None:
 async def _reset_schema_extras() -> None:
     # Simulate production before this release: no new columns yet
     await _exec('''
+DROP TABLE IF EXISTS "LiveStreamBan";
+DROP TABLE IF EXISTS "LiveStream";
 DROP TABLE IF EXISTS "MessageReaction";
 ALTER TABLE "Message" DROP COLUMN IF EXISTS "type", DROP COLUMN IF EXISTS "replyToId",
   DROP COLUMN IF EXISTS "editedAt", DROP COLUMN IF EXISTS "deletedAt", DROP COLUMN IF EXISTS "deliveredAt",
@@ -69,6 +72,7 @@ TRUNCATE "Message", "ConversationParticipant", "Conversation", "Block", "Profile
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(chat_media, "MEDIA_DIR", tmp_path)
+    live.reset_rooms()
     with TestClient(app) as c:
         c.portal.call(_reset_schema_extras)
         # Rows written by the old API keep working after the upgrade
@@ -331,3 +335,118 @@ def test_website_sign_in_with_code(client):
     for _ in range(auth_router.WEB_LOGIN_PER_IP):
         client.post("/api/v1/auth/web/start")
     assert client.post("/api/v1/auth/web/start").status_code == 429
+
+
+def test_live_stream_peer_to_peer(client, monkeypatch):
+    monkeypatch.setenv("LIVE_MAX_VIEWERS", "2")
+    client.portal.call(_exec, '''INSERT INTO "User" (id, "telegramId", "firstName", status, "createdAt", "updatedAt", "lastSeenAt")
+        VALUES (5, 1005, 'Fifth', 'ACTIVE', now(), now(), now());
+INSERT INTO "Profile" ("userId", "displayName", "locationVisibility", "isVisible", "trackingEnabled",
+                       "trackingInterval", "createdAt", "updatedAt") VALUES (5, 'Fifth', 'EXACT', true, false, 300, now(), now())''')
+
+    config = client.get("/api/v1/live/config").json()["data"]
+    assert config["media"] == "p2p" and config["maxViewers"] == 2
+    assert all(str(s["urls"]).startswith("['stun:") or str(s["urls"]).startswith("stun:") for s in config["iceServers"])
+
+    started = client.post("/api/v1/live/start", json={"title": "  Hello  "}, headers=auth(1)).json()["data"]
+    sid, host_cursor = started["id"], started["cursor"]
+    assert started["title"] == "Hello" and started["isHost"]
+
+    listed = client.get("/api/v1/live", headers=auth(2)).json()["data"]
+    assert [s["id"] for s in listed] == [sid] and listed[0]["host"]["displayName"] == "Ali"
+
+    # Hidden host's stream and blocked people stay out of sight
+    hidden = client.post("/api/v1/live/start", json={}, headers=auth(3)).json()["data"]
+    assert hidden["id"] not in [s["id"] for s in client.get("/api/v1/live", headers=auth(2)).json()["data"]]
+    assert client.post(f"/api/v1/live/{hidden['id']}/join", headers=auth(2)).status_code == 404
+    assert client.post("/api/v1/social/blocks/4", headers=auth(1)).status_code == 200
+    assert sid not in [s["id"] for s in client.get("/api/v1/live", headers=auth(4)).json()["data"]]
+    assert client.post(f"/api/v1/live/{sid}/join", headers=auth(4)).status_code == 404
+
+    # A viewer joins: the host hears of it and sends an offer, the viewer answers
+    joined = client.post(f"/api/v1/live/{sid}/join", headers=auth(2)).json()["data"]
+    session, viewer_cursor = joined["session"], joined["cursor"]
+    assert not joined["isHost"] and joined["viewers"] == 1
+    events = client.get(f"/api/v1/live/{sid}/events", params={"since": host_cursor, "wait": 0}, headers=auth(1)).json()["data"]
+    assert [e["type"] for e in events["events"]] == ["joined"]
+    assert events["events"][0]["data"]["userId"] == 2 and events["events"][0]["data"]["session"] == session
+    host_cursor = events["cursor"]
+
+    offer = {"to": 2, "session": session, "kind": "offer", "sdp": "v=0 offer"}
+    assert client.post(f"/api/v1/live/{sid}/signal", json=offer, headers=auth(1)).status_code == 200
+    # Viewers can only talk to the host, with their own session
+    bad = {"to": 5, "session": session, "kind": "answer", "sdp": "x"}
+    assert client.post(f"/api/v1/live/{sid}/signal", json=bad, headers=auth(2)).status_code == 403
+    assert client.post(f"/api/v1/live/{sid}/signal", json={**offer, "session": "old"}, headers=auth(1)).status_code == 409
+
+    got = client.get(f"/api/v1/live/{sid}/events", params={"since": viewer_cursor, "wait": 0}, headers=auth(2)).json()["data"]
+    signals = [e for e in got["events"] if e["type"] == "signal"]
+    assert signals == [{"type": "signal", "data": {"from": 1, "session": session, "kind": "offer", "sdp": "v=0 offer"}}]
+    viewer_cursor = got["cursor"]
+    answer = {"to": 1, "session": session, "kind": "answer", "sdp": "v=0 answer"}
+    assert client.post(f"/api/v1/live/{sid}/signal", json=answer, headers=auth(2)).status_code == 200
+
+    # Chat and reactions reach everyone; signals reach only the addressee
+    assert client.post(f"/api/v1/live/{sid}/chat", json={"text": "  salom  "}, headers=auth(2)).json()["data"]["text"] == "salom"
+    assert client.post(f"/api/v1/live/{sid}/chat", json={"text": "again"}, headers=auth(2)).status_code == 429
+    assert client.post(f"/api/v1/live/{sid}/reaction", json={"emoji": "🔥"}, headers=auth(2)).json()["data"]["ok"]
+    assert client.post(f"/api/v1/live/{sid}/reaction", json={"emoji": "💩"}, headers=auth(2)).status_code == 400
+    host_events = client.get(f"/api/v1/live/{sid}/events", params={"since": host_cursor, "wait": 0}, headers=auth(1)).json()["data"]
+    assert [e["type"] for e in host_events["events"]] == ["signal", "chat", "reaction"]
+    assert host_events["events"][0]["data"]["sdp"] == "v=0 answer"
+    host_cursor = host_events["cursor"]
+
+    # Second viewer fits, a third does not
+    assert client.post(f"/api/v1/live/{sid}/join", headers=auth(5)).status_code == 200
+    full = client.post("/api/v1/live/{}/join".format(sid), headers=auth(3))
+    assert full.status_code == 409 and full.json()["error"]["code"] == "LIVE_FULL"
+    assert client.get("/api/v1/live", headers=auth(2)).json()["data"][0]["isFull"] is True
+
+    # The host removes a viewer, who is told and can't come back
+    assert client.post(f"/api/v1/live/{sid}/remove", json={"userId": 5}, headers=auth(1)).status_code == 200
+    assert client.post(f"/api/v1/live/{sid}/remove", json={"userId": 5}, headers=auth(2)).status_code == 404
+    removed = client.get(f"/api/v1/live/{sid}/events", params={"since": "x:0", "wait": 0}, headers=auth(5)).json()["data"]
+    assert removed["events"][0]["type"] == "removed"
+    again = client.post(f"/api/v1/live/{sid}/join", headers=auth(5))
+    assert again.status_code == 403 and again.json()["error"]["code"] == "LIVE_REMOVED"
+
+    # Viewer leaves, host sees it; an old cursor asks for a reset
+    client.post(f"/api/v1/live/{sid}/leave", headers=auth(2))
+    left = client.get(f"/api/v1/live/{sid}/events", params={"since": host_cursor, "wait": 0}, headers=auth(1)).json()["data"]
+    assert [e["type"] for e in left["events"]][-1] == "left" and left["viewers"] == 0
+    assert client.get(f"/api/v1/live/{sid}/events", params={"since": "zzz:1", "wait": 0}, headers=auth(1)).json()["data"]["reset"]
+
+    # After a restart the host's poll brings the stream back; viewers are asked to join again
+    live.reset_rooms()
+    assert client.get(f"/api/v1/live/{sid}/events", params={"since": host_cursor, "wait": 0}, headers=auth(1)).json()["data"]["reset"]
+    assert client.post(f"/api/v1/live/{sid}/join", headers=auth(2)).status_code == 200
+
+    # Ending tells the viewer and closes the stream
+    viewer = client.post(f"/api/v1/live/{sid}/join", headers=auth(2)).json()["data"]
+    assert client.post(f"/api/v1/live/{sid}/end", headers=auth(2)).status_code == 404
+    assert client.post(f"/api/v1/live/{sid}/end", headers=auth(1)).json()["data"]["ok"]
+    over = client.get(f"/api/v1/live/{sid}/events", params={"since": viewer["cursor"], "wait": 0}, headers=auth(2)).json()["data"]
+    assert over["ended"]
+    assert client.post(f"/api/v1/live/{sid}/join", headers=auth(2)).status_code == 410
+    assert sid not in [s["id"] for s in client.get("/api/v1/live", headers=auth(2)).json()["data"]]
+
+
+def test_live_long_poll_wakes_on_news(client):
+    started = client.post("/api/v1/live/start", json={"title": "x"}, headers=auth(1)).json()["data"]
+    sid = started["id"]
+
+    async def wait_and_join():
+        import asyncio
+        import httpx
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as http:
+            poll = asyncio.create_task(http.get(f"/api/v1/live/{sid}/events",
+                                                params={"since": started["cursor"], "wait": 10}, headers=auth(1)))
+            await asyncio.sleep(0.3)
+            join = await http.post(f"/api/v1/live/{sid}/join", headers=auth(2))
+            assert join.status_code == 200
+            response = await asyncio.wait_for(poll, timeout=5)
+            return response.json()["data"]
+
+    data = client.portal.call(wait_and_join)
+    assert [e["type"] for e in data["events"]] == ["joined"]

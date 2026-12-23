@@ -31,6 +31,28 @@ STATEMENTS = [
     'CREATE INDEX IF NOT EXISTS "ix_Message_conversation_updated" ON "Message" ("conversationId", "updatedAt")',
     'CREATE INDEX IF NOT EXISTS "ix_Message_unread" ON "Message" ("conversationId") WHERE "readAt" IS NULL',
     'ALTER TABLE "Profile" ADD COLUMN IF NOT EXISTS "notifyMessages" BOOLEAN NOT NULL DEFAULT true',
+    '''CREATE TABLE IF NOT EXISTS "LiveStream" (
+        id SERIAL PRIMARY KEY,
+        "hostId" INTEGER NOT NULL REFERENCES "User" (id) ON DELETE CASCADE,
+        title VARCHAR(100) NOT NULL DEFAULT '',
+        "roomName" VARCHAR(64) NOT NULL UNIQUE,
+        status VARCHAR(16) NOT NULL DEFAULT 'LIVE',
+        "startedAt" TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT timezone('utc', now()),
+        "endedAt" TIMESTAMP WITHOUT TIME ZONE,
+        "lastHeartbeatAt" TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT timezone('utc', now()),
+        viewers INTEGER NOT NULL DEFAULT 0,
+        "peakViewers" INTEGER NOT NULL DEFAULT 0
+    )''',
+    'ALTER TABLE "LiveStream" ENABLE ROW LEVEL SECURITY',
+    'CREATE INDEX IF NOT EXISTS "ix_LiveStream_status" ON "LiveStream" (status, "lastHeartbeatAt")',
+    'CREATE INDEX IF NOT EXISTS "ix_LiveStream_host" ON "LiveStream" ("hostId", status)',
+    '''CREATE TABLE IF NOT EXISTS "LiveStreamBan" (
+        "streamId" INTEGER NOT NULL REFERENCES "LiveStream" (id) ON DELETE CASCADE,
+        "userId" INTEGER NOT NULL REFERENCES "User" (id) ON DELETE CASCADE,
+        "createdAt" TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT timezone('utc', now()),
+        PRIMARY KEY ("streamId", "userId")
+    )''',
+    'ALTER TABLE "LiveStreamBan" ENABLE ROW LEVEL SECURITY',
 ]
 
 # Optional: Supabase's pg_net lets notifications reach Telegram from Supabase's network,

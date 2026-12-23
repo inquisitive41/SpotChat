@@ -7,6 +7,7 @@ import { useStartChat } from '../../hooks/useStartChat.js';
 import { toQueryParams, useFiltersStore } from '../../store/filters.store.js';
 import { useLocationStore } from '../../store/location.store.js';
 import { useAuthStore } from '../../store/auth.store.js';
+import LiveStrip from '../../components/live/LiveStrip.js';
 import {
   Compass,
   MapPin,
@@ -100,6 +101,7 @@ export default function Discover() {
 
       {/* Main List Wrapper */}
       <div className="flex-1 max-w-md mx-auto w-full px-4 py-6 space-y-5 pb-24">
+        <LiveStrip />
         <VisibilityNotice />
 
         {/* GPS Permission banner if location is missing */}

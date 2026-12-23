@@ -11,7 +11,7 @@ import {
   EyeOff,
   LogOut,
   MapPin,
-  Pencil, Globe } from 'lucide-react';
+  Pencil, Globe, Radio } from 'lucide-react';
 import { isWebHost } from '../../platform.js';
 
 export default function ProfilePage() {
@@ -161,6 +161,18 @@ export default function ProfilePage() {
 
         {/* Action settings links */}
         <div className="space-y-2">
+          <button
+            onClick={() => navigate('/live/host')}
+            className="w-full p-4 bg-tg-bg border border-tg-secondary-bg/60 hover:bg-tg-secondary-bg/25 rounded-2xl flex items-center space-x-3 text-left transition-colors"
+          >
+            <div className="p-2 rounded-xl bg-red-600/10 text-red-600">
+              <Radio size={18} />
+            </div>
+            <div className="flex-1">
+              <h4 className="font-bold text-sm">Начать прямой эфир</h4>
+              <p className="text-[10px] text-tg-hint mt-0.5">Видео с камеры для людей рядом</p>
+            </div>
+          </button>
           <button
             onClick={() => navigate('/settings')}
             className="w-full p-4 bg-tg-bg border border-tg-secondary-bg/60 hover:bg-tg-secondary-bg/25 rounded-2xl flex items-center space-x-3 text-left transition-colors"

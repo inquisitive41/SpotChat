@@ -17,6 +17,9 @@ import OpenInTelegram from './pages/OpenInTelegram/OpenInTelegram.js';
 import WebLogin from './pages/WebLogin/WebLogin.js';
 import WebLoginApprove from './pages/WebLoginApprove/WebLoginApprove.js';
 import { telegramStartParam } from './platform.js';
+import LiveList from './pages/Live/LiveList.js';
+import LiveHost from './pages/Live/LiveHost.js';
+import LiveWatch from './pages/Live/LiveWatch.js';
 
 /** A t.me/...?startapp=weblogin-CODE link opens the website sign-in confirmation. */
 function StartParamRedirect({ enabled }: { enabled: boolean }) {
@@ -165,6 +168,9 @@ export default function App() {
             !needsOnboarding ? <Chat /> : <Navigate to="/onboarding" replace />
           }
         />
+        <Route path="/live" element={!needsOnboarding ? <LiveList /> : <Navigate to="/onboarding" replace />} />
+        <Route path="/live/host" element={!needsOnboarding ? <LiveHost /> : <Navigate to="/onboarding" replace />} />
+        <Route path="/live/:id" element={!needsOnboarding ? <LiveWatch /> : <Navigate to="/onboarding" replace />} />
         <Route
           path="/web-login"
           element={!needsOnboarding ? <WebLoginApprove /> : <Navigate to="/onboarding" replace />}

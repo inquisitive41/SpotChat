@@ -4,6 +4,7 @@ import axios from 'axios';
 import VisibilityNotice from '../../components/profile/VisibilityNotice.js';
 import { useStartChat } from '../../hooks/useStartChat.js';
 import WaveBar from '../../components/chat/WaveBar.js';
+import { LiveMapButton } from '../../components/live/LiveStrip.js';
 import FilterButton from '../../components/filters/FilterButton.js';
 import FilterDrawer from '../../components/filters/FilterDrawer.js';
 import { toQueryParams, useFiltersStore } from '../../store/filters.store.js';
@@ -257,6 +258,10 @@ export default function MapPage() {
       )}
 
       {/* Bottom Right Float Action Buttons */}
+      <div className="absolute left-4 safe-bottom-24 z-10">
+        <LiveMapButton />
+      </div>
+
       <div className="absolute right-4 safe-bottom-24 z-10 flex flex-col space-y-2">
         <button
           onClick={handleCenterOnMe}
