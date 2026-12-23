@@ -4,8 +4,9 @@
 # First run (as root):
 #   curl -fsSL https://raw.githubusercontent.com/inquisitive41/SpotChat/main/deploy/server-update.sh | bash
 # It finds the project from the running API container's compose labels and the nginx
-# web root from the nginx config, deploys the newest main whose
-# CI passed, and installs a cron job that repeats this every 5 minutes.
+# web root from the nginx config, updates the code to the newest main whose CI passed,
+# unpacks the web client that GitHub Actions built (release web-latest) and installs a
+# cron job that repeats this every 5 minutes. The API is rebuilt only with --with-api.
 #
 # Nothing secret is read or printed: values come from the server's own .env files.
 set -euo pipefail
@@ -16,11 +17,20 @@ STATE_DIR=/var/lib/spotchat-deploy
 BACKUP_DIR=/var/backups/spotchat
 INSTALL_PATH=/usr/local/bin/spotchat-deploy
 CRON_FILE=/etc/cron.d/spotchat-deploy
-AUTO=false
-[ "${1:-}" = "--auto" ] && AUTO=true
-
 log() { echo "[spotchat $(date '+%F %T')] $*"; }
 die() { log "STOP: $*"; exit 1; }
+
+WEB_URL="https://github.com/$REPO/releases/download/web-latest/web-dist.tar.gz"
+AUTO=false
+WITH_API=false
+for arg in "$@"; do
+  case "$arg" in
+    --auto) AUTO=true ;;
+    --with-api) WITH_API=true ;;   # also rebuild and restart the API container
+    *) die "unknown option $arg" ;;
+  esac
+done
+
 
 [ "$(id -u)" = "0" ] || [ -n "${SPOTCHAT_ALLOW_NON_ROOT:-}" ] || die "run as root"
 for cmd in curl tar docker python3; do
@@ -100,7 +110,8 @@ install_self() {  # keeps the cron copy of this script current
   [ -f "$PROJECT_DIR/deploy/server-update.sh" ] || return 0
   install -m 755 "$PROJECT_DIR/deploy/server-update.sh" "$INSTALL_PATH"
   if ! $AUTO; then
-    echo "*/5 * * * * root $INSTALL_PATH --auto >> /var/log/spotchat-deploy.log 2>&1" > "$CRON_FILE"
+    api_flag=""; $WITH_API && api_flag=" --with-api"
+    echo "*/5 * * * * root $INSTALL_PATH --auto$api_flag >> /var/log/spotchat-deploy.log 2>&1" > "$CRON_FILE"
     log "auto update: every 5 minutes, log in /var/log/spotchat-deploy.log"
   fi
 }
@@ -116,6 +127,16 @@ elif all(r["conclusion"] in ("success", "skipped", "neutral") for r in runs): pr
 else: print("failure")') || die "cannot read CI status"
 if [ "$CI" != "success" ]; then
   log "main ${SHA:0:7}: CI $CI, not deploying"
+  exit 0
+fi
+# The web client is built by GitHub Actions (release web-latest); fetch it before changing anything
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+curl -fsSL -o "$TMP/web.tgz" "$WEB_URL" || die "cannot download the web build"
+mkdir "$TMP/web" && tar -xzf "$TMP/web.tgz" -C "$TMP/web"
+BUILT=$(cat "$TMP/web/version.txt" 2>/dev/null || true)
+if [ "$BUILT" != "$SHA" ]; then
+  log "web build for ${SHA:0:7} is not published yet (have ${BUILT:-none}), trying again later"
   exit 0
 fi
 log "deploying ${SHA:0:7}"
@@ -140,17 +161,12 @@ else
   curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$SHA" | tar -xzf - --strip-components=1 -C "$PROJECT_DIR"
 fi
 
-# --- 4. Web client: built in Docker, so the server needs no Node.js ------------------
-BOT=$(env_value "$PROJECT_DIR/.env" TELEGRAM_BOT_USERNAME)
-docker run --rm -v "$PROJECT_DIR":/app -w /app -e VITE_TELEGRAM_BOT_USERNAME="${BOT#@}" node:20-slim \
-  sh -c 'npm ci --no-audit --no-fund --workspace=@spot-chat/web --include-workspace-root && npm run build --workspace=@spot-chat/web' \
-  || die "web build failed; the site was not changed"
-if [ "$(realpath "$WEB_ROOT")" != "$(realpath "$PROJECT_DIR/apps/web/dist")" ]; then
-  cp -a "$PROJECT_DIR/apps/web/dist/." "$WEB_ROOT/"
-fi
+# --- 4. Web client ---------------------------------------------------------------------
+cp -a "$TMP/web/." "$WEB_ROOT/"
 log "web client updated in $WEB_ROOT"
 
 # --- 5. API -----------------------------------------------------------------------------
+if $WITH_API; then
 cd "$PROJECT_DIR"
 HAS_BUILD=$("${COMPOSE[@]}" config --format json | python3 -c '
 import json, sys; print("yes" if "build" in json.load(sys.stdin)["services"][sys.argv[1]] else "no")' "$SERVICE") \
@@ -169,6 +185,9 @@ for _ in $(seq 1 30); do
 done
 [ -n "${API_OK:-}" ] || { "${COMPOSE[@]}" logs --tail 40 "$SERVICE"; die "API did not answer after 60 seconds"; }
 log "API is up"
+else
+  log "API left as it is (run with --with-api to rebuild it)"
+fi
 
 echo "$SHA" > "$STATE_DIR/deployed"
 

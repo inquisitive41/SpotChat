@@ -85,6 +85,41 @@ jobs:
           if [ -n "$WEB_APP_URL" ] && [ "$HAS_BOT_TOKEN" = "true" ]; then ok bot
           else skip "Настройка бота" "WEB_APP_URL и секрет TELEGRAM_BOT_TOKEN"; fi
 
+  web-release:
+    name: Сборка веб-клиента в релиз web-latest
+    # Сервер скачивает готовую сборку отсюда (deploy/server-update.sh): на нём нет Node.js и мало места
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Собрать веб-клиент
+        env:
+          VITE_TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME }}
+          VITE_MAPTILER_KEY: ${{ vars.MAPTILER_KEY }}
+        run: |
+          npm ci --workspace=@spot-chat/web --include-workspace-root
+          npm run build --workspace=@spot-chat/web
+          echo "$REF" > apps/web/dist/version.txt
+          tar -czf web-dist.tar.gz -C apps/web/dist .
+      - name: Опубликовать в релиз web-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view web-latest >/dev/null 2>&1; then
+            gh release create web-latest --prerelease --title "Веб-клиент (последняя сборка main)" \
+              --notes "Собирается автоматически после зелёного CI на main." --target "$REF"
+          fi
+          gh release upload web-latest web-dist.tar.gz --clobber
+          gh release edit web-latest --notes "Сборка коммита $REF. Собирается автоматически после зелёного CI на main."
+
   web:
     name: Веб-клиент на сервер
     needs: config
