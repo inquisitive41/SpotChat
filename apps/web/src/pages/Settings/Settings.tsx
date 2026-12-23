@@ -12,6 +12,7 @@ import {
   Check,
   AlertTriangle,
   Clock,
+  Bell,
 } from 'lucide-react';
 
 type Visibility = 'HIDDEN' | 'APPROXIMATE' | 'EXACT';
@@ -89,6 +90,24 @@ export default function Settings() {
   const handleIntervalChange = (interval: number) => {
     setTrackingInterval(interval);
     handleUpdateSetting(visibility, trackingEnabled, interval);
+  };
+
+  const notifyMessages = user?.profile?.notifyMessages ?? true;
+  const [isSavingNotify, setIsSavingNotify] = useState(false);
+
+  const handleNotifyToggle = async () => {
+    const next = !notifyMessages;
+    setIsSavingNotify(true);
+    updateProfile({ notifyMessages: next });
+    try {
+      await axios.patch('/profiles/me', { notifyMessages: next });
+    } catch (err) {
+      console.error('Failed to save notification setting:', err);
+      updateProfile({ notifyMessages: !next });
+      showAlert('Не удалось сохранить настройку. Попробуйте ещё раз.');
+    } finally {
+      setIsSavingNotify(false);
+    }
   };
 
   const handleDeleteHistory = async () => {
@@ -184,6 +203,31 @@ export default function Settings() {
                 </div>
               </div>
               {visibility === 'EXACT' && <Check size={18} className="text-tg-link" />}
+            </div>
+          </div>
+        </div>
+
+        {/* Chat notifications from the bot */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-bold text-tg-hint uppercase tracking-wider px-1">Уведомления</h3>
+          <div className="bg-tg-bg border border-tg-secondary-bg/60 rounded-3xl p-5">
+            <div className="flex justify-between items-center space-x-3">
+              <Bell size={20} className="text-tg-accent flex-shrink-0" />
+              <div className="flex-1">
+                <h4 className="font-bold text-sm">Новые сообщения в Telegram</h4>
+                <p className="text-[10px] text-tg-hint mt-0.5">
+                  Бот сообщит о новом сообщении или реакции, когда вы не в приложении. Текст сообщений не пересылается.
+                </p>
+              </div>
+              <button
+                onClick={handleNotifyToggle}
+                disabled={isSavingNotify}
+                className={`w-12 h-7 rounded-full flex items-center p-1 cursor-pointer transition-colors duration-250 flex-shrink-0 ${
+                  notifyMessages ? 'bg-tg-button justify-end' : 'bg-tg-secondary-bg justify-start'
+                }`}
+              >
+                <div className="w-5 h-5 rounded-full bg-tg-button-text shadow" />
+              </button>
             </div>
           </div>
         </div>

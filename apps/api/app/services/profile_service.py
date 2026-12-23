@@ -35,6 +35,7 @@ def serialize_profile(profile: Profile) -> Dict[str, Any]:
         "isVisible": profile.isVisible,
         "trackingEnabled": profile.trackingEnabled,
         "trackingInterval": profile.trackingInterval,
+        "notifyMessages": profile.notifyMessages,
         "createdAt": profile.createdAt.isoformat() if profile.createdAt else None,
         "updatedAt": profile.updatedAt.isoformat() if profile.updatedAt else None,
         "languages": [{"id": l.id, "code": l.code, "name": l.name} for l in profile.languages],

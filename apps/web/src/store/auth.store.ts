@@ -16,6 +16,7 @@ export interface Profile {
   isVisible: boolean;
   trackingEnabled: boolean;
   trackingInterval: number;
+  notifyMessages?: boolean;
   languages: CatalogItem[];
   interests: CatalogItem[];
   goals: CatalogItem[];

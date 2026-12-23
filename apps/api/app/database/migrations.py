@@ -30,6 +30,13 @@ STATEMENTS = [
     'CREATE INDEX IF NOT EXISTS "ix_Message_conversation_id" ON "Message" ("conversationId", id)',
     'CREATE INDEX IF NOT EXISTS "ix_Message_conversation_updated" ON "Message" ("conversationId", "updatedAt")',
     'CREATE INDEX IF NOT EXISTS "ix_Message_unread" ON "Message" ("conversationId") WHERE "readAt" IS NULL',
+    'ALTER TABLE "Profile" ADD COLUMN IF NOT EXISTS "notifyMessages" BOOLEAN NOT NULL DEFAULT true',
+]
+
+# Optional: Supabase's pg_net lets notifications reach Telegram from Supabase's network,
+# because this server cannot. Failing here only disables that route.
+OPTIONAL_STATEMENTS = [
+    "CREATE EXTENSION IF NOT EXISTS pg_net",
 ]
 
 ATTEMPTS = 3
@@ -45,12 +52,23 @@ async def _apply(engine: AsyncEngine) -> None:
             await conn.execute(text(statement))
 
 
+async def _apply_optional(engine: AsyncEngine) -> None:
+    for statement in OPTIONAL_STATEMENTS:
+        try:
+            async with engine.begin() as conn:
+                await conn.execute(text("SET LOCAL lock_timeout = '5s'"))
+                await conn.execute(text(statement))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Optional schema step skipped (%s): %s", statement, type(exc).__name__)
+
+
 async def run_migrations(engine: AsyncEngine) -> None:
     """Raises after the last attempt, so a broken start fails the health check and is rolled back."""
     for attempt in range(1, ATTEMPTS + 1):
         try:
             await _apply(engine)
             logger.info("Database schema is up to date")
+            await _apply_optional(engine)
             return
         except Exception:
             if attempt == ATTEMPTS:

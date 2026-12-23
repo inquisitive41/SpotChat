@@ -61,6 +61,7 @@ DROP TABLE IF EXISTS "MessageReaction";
 ALTER TABLE "Message" DROP COLUMN IF EXISTS "type", DROP COLUMN IF EXISTS "replyToId",
   DROP COLUMN IF EXISTS "editedAt", DROP COLUMN IF EXISTS "deletedAt", DROP COLUMN IF EXISTS "deliveredAt",
   DROP COLUMN IF EXISTS "updatedAt", DROP COLUMN IF EXISTS "attachment";
+ALTER TABLE "Profile" DROP COLUMN IF EXISTS "notifyMessages";
 TRUNCATE "Message", "ConversationParticipant", "Conversation", "Block", "Profile", "User" RESTART IDENTITY CASCADE
 ''')
 
@@ -284,6 +285,15 @@ def test_notifications_batch_and_skip_active(client, monkeypatch):
     notifications.last_notified.clear()
     notifications.last_activity[2] = _time.time()
     client.post("/api/v1/chats/1/messages", headers=a, json={"content": "hi"})
+    client.portal.call(asyncio.sleep, 0.6)
+    assert len(sent) == 1
+
+    # Turned off in Settings
+    notifications.last_notified.clear()
+    notifications.last_activity.clear()
+    assert client.patch("/api/v1/profiles/me", headers=auth(2), json={"notifyMessages": False}).json()["data"]["notifyMessages"] is False
+    notifications.last_activity.clear()
+    client.post("/api/v1/chats/1/messages", headers=a, json={"content": "quiet"})
     client.portal.call(asyncio.sleep, 0.6)
     assert len(sent) == 1
 

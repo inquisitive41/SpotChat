@@ -86,6 +86,8 @@ class Profile(Base):
     trackingInterval = Column(Integer, default=300, nullable=False)
     trackingStartedAt = Column(DateTime, nullable=True)
     trackingStoppedAt = Column(DateTime, nullable=True)
+    # Added by app/database/migrations.py
+    notifyMessages = Column(Boolean, default=True, server_default=text("true"), nullable=False)
     createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
     updatedAt = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

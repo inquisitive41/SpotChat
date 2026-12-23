@@ -38,8 +38,6 @@ last_notified: Dict[Tuple[int, int], float] = {}
 _pending: Set[Tuple[int, int]] = set()
 _tasks: Set[asyncio.Task] = set()
 
-# Set after the schema update: lets people turn notifications off in Settings
-settings_column_ready = False
 
 
 def mark_active(user_id: int) -> None:
@@ -161,15 +159,35 @@ async def _send_pg_net(payload: dict) -> Optional[bool]:
 
     try:
         async with AsyncSessionLocal() as db:
-            await db.execute(
+            request_id = (await db.execute(
                 text("SELECT net.http_post(url := :url, body := CAST(:body AS jsonb), timeout_milliseconds := 10000)"),
                 {"url": f"{api_base()}/bot{bot_token()}/sendMessage", "body": json.dumps(telegram_body(payload))},
-            )
+            )).scalar_one()
             await db.commit()
-        return True
     except Exception as exc:  # noqa: BLE001
         logger.warning("pg_net send failed: %s", type(exc).__name__)
         return None
+    task = asyncio.create_task(_check_pg_net(request_id))
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+    return True
+
+
+async def _check_pg_net(request_id: int) -> None:
+    """Records Telegram's answer to a queued request, for the status endpoint."""
+    from app.database.connection import AsyncSessionLocal
+
+    await asyncio.sleep(5)
+    try:
+        async with AsyncSessionLocal() as db:
+            row = (await db.execute(
+                text("SELECT status_code, error_msg FROM net._http_response WHERE id = :id"), {"id": request_id}
+            )).first()
+        status["pgNetLastResponse"] = (
+            {"status": row[0], "error": (row[1] or "")[:120] or None, "at": _now_iso()} if row else "pending"
+        )
+    except Exception as exc:  # noqa: BLE001
+        status["pgNetLastResponse"] = f"error {type(exc).__name__}"
 
 
 async def _send_relay(payload: dict) -> Optional[bool]:
@@ -285,12 +303,11 @@ async def _notify(key: Tuple[int, int], sender_id: int) -> None:
         recipient = (await db.execute(select(User).where(User.id == recipient_id))).scalar_one_or_none()
         if not recipient:
             return
-        if settings_column_ready:
-            enabled = (await db.execute(
-                text('SELECT "notifyMessages" FROM "Profile" WHERE "userId" = :uid'), {"uid": recipient_id}
-            )).scalar_one_or_none()
-            if enabled is False:
-                return
+        enabled = (await db.execute(
+            select(Profile.notifyMessages).where(Profile.userId == recipient_id)
+        )).scalar_one_or_none()
+        if enabled is False:
+            return
 
         sender_name = (await db.execute(
             select(func.coalesce(Profile.displayName, User.firstName))

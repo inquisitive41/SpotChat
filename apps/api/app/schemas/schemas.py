@@ -14,6 +14,7 @@ class UpdateProfileDto(BaseModel):
     city: Optional[str] = Field(None, max_length=100)
     locationVisibility: Optional[str] = None
     isVisible: Optional[bool] = None
+    notifyMessages: Optional[bool] = None
     languageIds: Optional[List[int]] = None
     interestIds: Optional[List[int]] = None
     goalIds: Optional[List[int]] = None

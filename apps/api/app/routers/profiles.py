@@ -65,6 +65,8 @@ async def update_profile(
         profile.locationVisibility = dto.locationVisibility
     if dto.isVisible is not None:
         profile.isVisible = dto.isVisible
+    if dto.notifyMessages is not None:
+        profile.notifyMessages = dto.notifyMessages
 
     # 2. Sync Languages if provided
     if dto.languageIds is not None:
