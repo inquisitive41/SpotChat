@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { hapticSelection } from '../../telegram.js';
+import Emoji from './Emoji.js';
 
 type Group = { name: string; icon: string; list: string[] };
 
@@ -65,7 +66,7 @@ export default function EmojiPicker({ onPick }: { onPick: (emoji: string) => voi
             className={`px-2.5 py-1 rounded-lg text-lg ${active === index ? 'bg-tg-secondary-bg' : ''}`}
             title={group.name}
           >
-            {group.icon}
+            <Emoji char={group.icon} />
           </button>
         ))}
       </div>
@@ -82,7 +83,7 @@ export default function EmojiPicker({ onPick }: { onPick: (emoji: string) => voi
               onClick={() => pick(emoji)}
               className="text-2xl h-10 rounded-lg active:bg-tg-secondary-bg active:scale-90 transition-transform"
             >
-              {emoji}
+              <Emoji char={emoji} />
             </button>
           ))
         )}

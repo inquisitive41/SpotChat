@@ -5,6 +5,7 @@ import type { ChatMessage } from './api.js';
 import { formatBytes, formatDuration, messagePreview } from './api.js';
 import { isBigEmoji, plainText, renderMessageText } from './format.js';
 import { downloadFile } from '../../telegram.js';
+import Emoji, { withEmoji } from './Emoji.js';
 
 interface Props {
   message: ChatMessage;
@@ -114,7 +115,7 @@ export default function MessageBubble({
     return (
       <div className="flex justify-center my-2">
         <div className="flex flex-col items-center px-4 py-2 rounded-2xl bg-tg-secondary-bg/60 text-tg-hint text-xs">
-          <span className="text-4xl animate-bounce-once">{message.content}</span>
+          <span className="text-4xl animate-bounce-once"><Emoji char={message.content} /></span>
           <span className="mt-1">
             {isOutgoing ? 'Вы отправили реакцию с карты' : `${senderName} отправил(а) вам реакцию с карты`} · {time}
           </span>
@@ -245,7 +246,7 @@ export default function MessageBubble({
                     message.type === 'image' ? 'block px-2 pt-1.5' : ''
                   }`}
                 >
-                  {bigEmoji ? message.content : renderMessageText(message.content)}
+                  {bigEmoji ? withEmoji(message.content, 'big') : renderMessageText(message.content)}
                 </span>
               )}
 
@@ -274,7 +275,7 @@ export default function MessageBubble({
                   r.mine ? 'bg-tg-button/15 border-tg-button text-tg-text' : 'bg-tg-secondary-bg border-transparent'
                 }`}
               >
-                <span>{r.emoji}</span>
+                <Emoji char={r.emoji} />
                 {r.count > 1 && <span className="font-semibold">{r.count}</span>}
               </button>
             ))}

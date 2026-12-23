@@ -2,6 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import { WAVES, errorCode } from './api.js';
 import { hapticSuccess, hapticTap } from '../../telegram.js';
+import Emoji from './Emoji.js';
 
 /** Quick reactions to someone found on the map, sent without opening the chat. */
 export default function WaveBar({ targetUserId }: { targetUserId: number }) {
@@ -37,7 +38,7 @@ export default function WaveBar({ targetUserId }: { targetUserId: number }) {
   if (sent) {
     return (
       <div className="flex items-center justify-center space-x-2 text-xs text-tg-hint py-1.5">
-        <span className="text-2xl animate-bounce-once">{sent}</span>
+        <span className="text-2xl animate-bounce-once"><Emoji char={sent} /></span>
         <span>Реакция отправлена</span>
       </div>
     );
@@ -55,7 +56,7 @@ export default function WaveBar({ targetUserId }: { targetUserId: number }) {
             className="w-11 h-11 rounded-full bg-tg-secondary-bg text-xl active:scale-90 transition-transform disabled:opacity-50"
             title="Отправить реакцию"
           >
-            {emoji}
+            <Emoji char={emoji} />
           </button>
         ))}
       </div>

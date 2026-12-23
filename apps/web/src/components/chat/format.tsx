@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { openExternalLink } from '../../telegram.js';
+import { withEmoji } from './Emoji.js';
 
 /*
  * Message markup, Telegram-style:
@@ -40,7 +41,7 @@ function renderLinks(text: string, keyBase: string): ReactNode[] {
   let last = 0;
   for (const match of text.matchAll(LINK_RE)) {
     const index = match.index ?? 0;
-    if (index > last) out.push(text.slice(last, index));
+    if (index > last) out.push(...withEmoji(text.slice(last, index), `${keyBase}-x${index}`));
     const raw = match[0];
     const href = raw.startsWith('http') ? raw : `https://${raw}`;
     out.push(
@@ -61,7 +62,7 @@ function renderLinks(text: string, keyBase: string): ReactNode[] {
     );
     last = index + raw.length;
   }
-  if (last < text.length) out.push(text.slice(last));
+  if (last < text.length) out.push(...withEmoji(text.slice(last), `${keyBase}-x${last}`));
   return out;
 }
 

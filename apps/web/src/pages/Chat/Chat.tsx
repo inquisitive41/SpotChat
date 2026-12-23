@@ -28,6 +28,7 @@ import BackButton from '../../components/navigation/BackButton.js';
 import { hapticSuccess, hapticTap, showAlert, showConfirm } from '../../telegram.js';
 import MessageBubble from '../../components/chat/MessageBubble.js';
 import EmojiPicker from '../../components/chat/EmojiPicker.js';
+import Emoji from '../../components/chat/Emoji.js';
 import { useVoiceRecorder } from '../../components/chat/useVoiceRecorder.js';
 import type { VoiceResult } from '../../components/chat/useVoiceRecorder.js';
 import { plainText } from '../../components/chat/format.js';
@@ -948,7 +949,7 @@ export default function Chat() {
                         mine ? 'bg-tg-button/20' : 'bg-tg-secondary-bg'
                       }`}
                     >
-                      {emoji}
+                      <Emoji char={emoji} />
                     </button>
                   );
                 })}
