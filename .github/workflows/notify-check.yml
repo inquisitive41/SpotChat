@@ -38,8 +38,13 @@ jobs:
             host=$(echo "$url" | sed -E 's#^[a-z]+://##; s#/.*##')
             echo "host: $host"; getent hosts "${host%%:*}" || true
             curl -sS --max-time 15 -o /dev/null -w "https root: %{http_code}\n" "https://$host/" || true
-            curl -sS --max-time 15 "https://$host/rtc/validate" | head -c 200; echo
+            curl -sS --max-time 15 "https://$host/rtc/validate" | head -c 120; echo
           fi
+          # A LiveKit server on its default ports, if one runs on the host
+          for port in 7880 7881 3478 5349; do
+            if timeout 6 bash -c "</dev/tcp/spotchat.uz/$port" 2>/dev/null; then echo "tcp $port: open"; else echo "tcp $port: closed"; fi
+          done
+          curl -sS --max-time 8 http://spotchat.uz:7880/ | head -c 80; echo
       - name: Проверить домены
         run: |
           for host in spotchat.uz app.spotchat.uz; do
