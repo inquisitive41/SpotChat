@@ -3,7 +3,8 @@
 #
 # First run (as root):
 #   curl -fsSL https://raw.githubusercontent.com/inquisitive41/SpotChat/main/deploy/server-update.sh | bash
-# It finds the project folder and the nginx web root, deploys the newest main whose
+# It finds the project from the running API container's compose labels and the nginx
+# web root from the nginx config, deploys the newest main whose
 # CI passed, and installs a cron job that repeats this every 5 minutes.
 #
 # Nothing secret is read or printed: values come from the server's own .env files.
@@ -15,7 +16,6 @@ STATE_DIR=/var/lib/spotchat-deploy
 BACKUP_DIR=/var/backups/spotchat
 INSTALL_PATH=/usr/local/bin/spotchat-deploy
 CRON_FILE=/etc/cron.d/spotchat-deploy
-COMPOSE_FILE=docker-compose.supabase.yml
 SEARCH_ROOT="${SPOTCHAT_SEARCH_ROOT:-/}"
 AUTO=false
 [ "${1:-}" = "--auto" ] && AUTO=true
@@ -37,16 +37,24 @@ env_value() {  # env_value FILE KEY -> value without quotes, empty when missing
   sed -n "s/^$2=//p" "$1" | tail -n 1 | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"
 }
 
-# --- 1. Project folder and web root --------------------------------------------------
+# --- 1. Project folder, compose service and web root ---------------------------------
 if [ -f "$CONF" ]; then
   # shellcheck disable=SC1090
   . "$CONF"
 else
-  mapfile -t found < <(find "$SEARCH_ROOT" -xdev \( -path /proc -o -path /sys -o -path /var/lib/docker \
-      -o -name node_modules -o -path "$BACKUP_DIR" \) -prune -o -name "$COMPOSE_FILE" -type f -print 2>/dev/null)
-  [ "${#found[@]}" -eq 1 ] || { printf '  %s\n' "${found[@]:-none}"; die "expected exactly one $COMPOSE_FILE, found ${#found[@]}"; }
-  PROJECT_DIR=$(dirname "${found[0]}")
-  [ -f "$PROJECT_DIR/.env" ] || die "$PROJECT_DIR/.env not found"
+  # The running API container tells where its compose project lives
+  mapfile -t found < <(docker ps --format '{{.Names}}' | while read -r name; do
+    docker inspect "$name" --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}|{{index .Config.Labels "com.docker.compose.project.config_files"}}|{{index .Config.Labels "com.docker.compose.service"}}|{{.Config.Image}}'
+  done | awk -F'|' '$1 != "" && $3 != ""' | while IFS='|' read -r dir files service image; do
+    [ -f "$dir/apps/api/app/main.py" ] && printf '%s|%s|%s|%s\n' "$dir" "$files" "$service" "$image"
+  done | sort -u)
+  if [ "${#found[@]}" -ne 1 ]; then
+    printf '  %s\n' "${found[@]:-none}"
+    docker ps --format '  running: {{.Names}} {{.Image}}'
+    die "expected exactly one running SpotChat API started by docker compose, found ${#found[@]}"
+  fi
+  IFS='|' read -r PROJECT_DIR COMPOSE_FILES SERVICE IMAGE <<< "${found[0]}"
+  [ -f "$PROJECT_DIR/.env" ] || log "note: $PROJECT_DIR/.env not found"
 
   WEB_APP_URL=$(env_value "$PROJECT_DIR/.env" WEB_APP_URL)
   DOMAIN=$(printf '%s' "${WEB_APP_URL:-https://spotchat.uz/}" | sed -E 's#^https?://##; s#[/:].*$##')
@@ -68,16 +76,21 @@ for m in re.finditer(r"\bserver\s*\{", text):
     roots.update(r.strip() for r in re.findall(r"^\s*root\s+([^;]+);", block, re.M))
 roots = sorted(roots)
 print(roots[0] if len(roots) == 1 else "")
-print("\n".join(roots), file=sys.stderr)
+print("nginx roots for " + domain + ": " + (", ".join(roots) or "none"), file=sys.stderr)
 ' "$DOMAIN") || true
   [ -n "$WEB_ROOT" ] || die "could not find exactly one nginx root for $DOMAIN"
   [ -d "$WEB_ROOT" ] || die "nginx root $WEB_ROOT does not exist"
 
   mkdir -p "$(dirname "$CONF")"
-  printf 'PROJECT_DIR=%q\nWEB_ROOT=%q\n' "$PROJECT_DIR" "$WEB_ROOT" > "$CONF"
+  printf 'PROJECT_DIR=%q\nCOMPOSE_FILES=%q\nSERVICE=%q\nIMAGE=%q\nWEB_ROOT=%q\n' \
+    "$PROJECT_DIR" "$COMPOSE_FILES" "$SERVICE" "$IMAGE" "$WEB_ROOT" > "$CONF"
   log "project folder: $PROJECT_DIR"
+  log "compose: $COMPOSE_FILES, service $SERVICE, image $IMAGE"
   log "web root for $DOMAIN: $WEB_ROOT"
 fi
+COMPOSE=(docker compose --project-directory "$PROJECT_DIR")
+IFS=',' read -r -a _files <<< "$COMPOSE_FILES"
+for f in "${_files[@]}"; do COMPOSE+=(-f "$f"); done
 
 # --- 2. Newest commit on main whose CI passed ----------------------------------------
 SHA=$(curl -fsS "https://api.github.com/repos/$REPO/commits/main" | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])') \
@@ -111,14 +124,18 @@ log "deploying ${SHA:0:7}"
 # --- 3. Backup, then code ------------------------------------------------------------
 mkdir -p "$BACKUP_DIR"
 STAMP=$(date +%Y%m%d-%H%M%S)
-tar -czf "$BACKUP_DIR/project-$STAMP.tgz" -C "$PROJECT_DIR" --exclude=./media --exclude=node_modules --exclude=./apps/web/dist .
+tar -czf "$BACKUP_DIR/project-$STAMP.tgz" -C "$PROJECT_DIR" --exclude=./media --exclude=node_modules --exclude=./apps/web/dist --exclude=./.git .
 tar -czf "$BACKUP_DIR/web-$STAMP.tgz" -C "$WEB_ROOT" --exclude=./media .
 ls -1t "$BACKUP_DIR"/*.tgz | tail -n +11 | xargs -r rm -f   # keep the last 5 pairs
 
 if [ -d "$PROJECT_DIR/.git" ]; then
-  git -C "$PROJECT_DIR" diff --quiet HEAD || die "$PROJECT_DIR has local changes to tracked files"
+  git -C "$PROJECT_DIR" diff --quiet HEAD || die "$PROJECT_DIR has local changes to tracked files (git status)"
   git -C "$PROJECT_DIR" fetch -q "https://github.com/$REPO.git" "$SHA"
-  git -C "$PROJECT_DIR" checkout -q --detach "$SHA"
+  if [ "$(git -C "$PROJECT_DIR" rev-parse --abbrev-ref HEAD)" = "main" ]; then
+    git -C "$PROJECT_DIR" merge -q --ff-only "$SHA" || die "main on the server has commits that are not on GitHub"
+  else
+    git -C "$PROJECT_DIR" checkout -q --detach "$SHA"
+  fi
 else
   # Untracked files (.env, media, .env.production.local) stay as they are
   curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$SHA" | tar -xzf - --strip-components=1 -C "$PROJECT_DIR"
@@ -136,12 +153,22 @@ log "web client updated in $WEB_ROOT"
 
 # --- 5. API -----------------------------------------------------------------------------
 cd "$PROJECT_DIR"
-docker compose -f "$COMPOSE_FILE" up -d --build api
+HAS_BUILD=$("${COMPOSE[@]}" config --format json | python3 -c '
+import json, sys; print("yes" if "build" in json.load(sys.stdin)["services"][sys.argv[1]] else "no")' "$SERVICE") \
+  || die "cannot read the compose config"
+if [ "$HAS_BUILD" = "yes" ]; then
+  "${COMPOSE[@]}" up -d --build "$SERVICE"
+else
+  # The compose file pins a prebuilt image: keep the old one as :prev, rebuild the same name
+  docker image inspect "$IMAGE" >/dev/null 2>&1 && docker tag "$IMAGE" "${IMAGE%%:*}:prev"
+  docker build -t "$IMAGE" apps/api
+  "${COMPOSE[@]}" up -d --force-recreate "$SERVICE"
+fi
 for _ in $(seq 1 30); do
   if curl -fsS http://127.0.0.1:3000/ >/dev/null 2>&1; then API_OK=1; break; fi
   sleep 2
 done
-[ -n "${API_OK:-}" ] || { docker compose -f "$COMPOSE_FILE" logs --tail 40 api; die "API did not answer after 60 seconds"; }
+[ -n "${API_OK:-}" ] || { "${COMPOSE[@]}" logs --tail 40 "$SERVICE"; die "API did not answer after 60 seconds"; }
 log "API is up"
 
 echo "$SHA" > "$STATE_DIR/deployed"
