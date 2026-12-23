@@ -29,6 +29,17 @@ jobs:
           curl -fsS --max-time 20 https://spotchat.uz/api/v1/telegram/notify-status | tee status.json
           echo
           curl -fsS --max-time 20 -o /dev/null -w 'chats/unread без токена: HTTP %{http_code}\n' https://spotchat.uz/api/v1/chats/unread || true
+      - name: Проверить LiveKit
+        run: |
+          cfg=$(curl -fsS --max-time 20 https://spotchat.uz/api/v1/live/config || true)
+          echo "$cfg"
+          url=$(echo "$cfg" | python3 -c 'import json,sys; print((json.load(sys.stdin).get("data") or {}).get("url") or "")' 2>/dev/null || true)
+          if [ -n "$url" ]; then
+            host=$(echo "$url" | sed -E 's#^[a-z]+://##; s#/.*##')
+            echo "host: $host"; getent hosts "${host%%:*}" || true
+            curl -sS --max-time 15 -o /dev/null -w "https root: %{http_code}\n" "https://$host/" || true
+            curl -sS --max-time 15 "https://$host/rtc/validate" | head -c 200; echo
+          fi
       - name: Проверить домены
         run: |
           for host in spotchat.uz app.spotchat.uz; do
