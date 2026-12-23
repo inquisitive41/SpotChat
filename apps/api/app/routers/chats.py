@@ -30,7 +30,7 @@ from app.schemas.schemas import (
     WaveDto,
     MAX_MESSAGE_LENGTH,
 )
-from app.services import chat_media
+from app.services import chat_media, notifications
 from app.services.chats_service import check_conversation_participation, check_mutual_blocks
 
 router = APIRouter(prefix="/chats", tags=["chats"])
@@ -207,6 +207,7 @@ async def insert_message(
     message_type: str = "text",
     reply_to_id: Optional[int] = None,
     attachment: Optional[dict] = None,
+    recipient_id: Optional[int] = None,
 ) -> Message:
     now = datetime.utcnow()
     message = Message(
@@ -223,6 +224,8 @@ async def insert_message(
     await db.execute(update(Conversation).where(Conversation.id == conversation_id).values(updatedAt=now))
     typing_state.pop((conversation_id, user_id), None)
     await db.commit()
+    if recipient_id is not None:
+        notifications.schedule(recipient_id, conversation_id, user_id)
     return message
 
 
@@ -386,7 +389,9 @@ async def send_wave(dto: WaveDto, user_id: int = Depends(JWTBearer()), db: Async
     if recent:
         raise error(status.HTTP_429_TOO_MANY_REQUESTS, "WAVE_TOO_SOON", "You already reacted to this person recently")
 
-    message = await insert_message(db, conversation_id, user_id, dto.emoji, "reaction")
+    message = await insert_message(
+        db, conversation_id, user_id, dto.emoji, "reaction", recipient_id=dto.targetUserId
+    )
     return {"data": {"conversationId": conversation_id, "messageId": message.id}}
 
 
@@ -500,7 +505,9 @@ async def send_message(
     other = await require_chat(db, conversation_id, user_id)
     await check_mutual_blocks(db, user_id, other.userId)
     reply_to_id = await validate_reply(db, conversation_id, dto.replyToId)
-    message = await insert_message(db, conversation_id, user_id, dto.content, "text", reply_to_id)
+    message = await insert_message(
+        db, conversation_id, user_id, dto.content, "text", reply_to_id, recipient_id=other.userId
+    )
     return {"data": (await serialize_messages(db, [message], user_id))[0]}
 
 
@@ -629,7 +636,9 @@ async def send_attachment(
         raise error(status.HTTP_400_BAD_REQUEST, exc.code, exc.message)
 
     content = "" if kind == "voice" else caption.strip()
-    message = await insert_message(db, conversation_id, user_id, content, kind, reply_to_id, attachment)
+    message = await insert_message(
+        db, conversation_id, user_id, content, kind, reply_to_id, attachment, recipient_id=other.userId
+    )
     return {"data": (await serialize_messages(db, [message], user_id))[0]}
 
 

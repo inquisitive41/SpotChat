@@ -76,6 +76,8 @@ def client(tmp_path, monkeypatch):
         c.portal.call(run_migrations, engine)
         c.portal.call(run_migrations, engine)  # idempotent
         yield c
+        # Pooled connections belong to this client's event loop
+        c.portal.call(engine.dispose)
 
 
 def auth(user_id: int) -> dict:
@@ -243,3 +245,50 @@ def test_rate_limit_is_per_user(client):
     # Another user behind the same proxy is not affected
     assert client.get("/api/v1/chats/unread", headers=auth(2)).status_code == 200
     main.rate_limit_records.clear()
+
+
+def test_notifications_batch_and_skip_active(client, monkeypatch):
+    import asyncio
+    import time as _time
+    from app.services import notifications
+
+    sent = []
+
+    async def fake_deliver(payload):
+        sent.append(payload)
+        return True
+
+    monkeypatch.setenv("NOTIFY_URL", "https://relay.invalid/notify")
+    monkeypatch.setenv("NOTIFY_SECRET", "test")
+    monkeypatch.setattr(notifications, "BATCH_DELAY_SECONDS", 0.2)
+    monkeypatch.setattr(notifications, "deliver", fake_deliver)
+    notifications.last_notified.clear()
+    notifications.last_activity.clear()
+
+    a = auth(1)
+    for i in range(3):
+        client.post("/api/v1/chats/1/messages", headers=a, json={"content": f"secret text {i}"})
+    client.portal.call(asyncio.sleep, 0.6)
+    assert len(sent) == 1
+    assert sent[0]["chat_id"] == 1002
+    assert sent[0]["url"].endswith("#/chats/1")
+    assert "secret" not in sent[0]["text"] and "Ali" in sent[0]["text"]
+    assert sent[0]["text"] == "💬 3 новых сообщения от Ali"
+
+    # Same chat, not read yet: no second notification
+    client.post("/api/v1/chats/1/messages", headers=a, json={"content": "more"})
+    client.portal.call(asyncio.sleep, 0.6)
+    assert len(sent) == 1
+
+    # Someone using the app right now is not notified
+    notifications.last_notified.clear()
+    notifications.last_activity[2] = _time.time()
+    client.post("/api/v1/chats/1/messages", headers=a, json={"content": "hi"})
+    client.portal.call(asyncio.sleep, 0.6)
+    assert len(sent) == 1
+
+    # Map reaction
+    notifications.last_activity.clear()
+    client.post("/api/v1/chats/wave", headers=a, json={"targetUserId": 4, "emoji": "👋"})
+    client.portal.call(asyncio.sleep, 0.6)
+    assert sent[-1]["chat_id"] == 1004 and "реакцию с карты" in sent[-1]["text"]

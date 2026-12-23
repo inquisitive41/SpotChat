@@ -9,6 +9,7 @@ from app.routers import auth, profiles, locations, discovery, social, chats, tel
 from fastapi.staticfiles import StaticFiles
 from app.services.photo_service import MEDIA_DIR
 from app.core.security import decode_access_token
+from app.services import notifications
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -62,6 +63,7 @@ def rate_limit_key(request: Request) -> tuple:
     if auth.lower().startswith("bearer "):
         user_id = decode_access_token(auth[7:].strip())
         if user_id is not None:
+            notifications.mark_active(user_id)
             return f"user:{user_id}", USER_LIMIT
 
     client_ip = request.client.host if request.client else "unknown"
