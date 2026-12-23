@@ -1,7 +1,13 @@
 import hmac
 import os
+import time
 from typing import Any, Dict, Optional
-from fastapi import APIRouter, Body, Header, HTTPException, status
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.security import JWTBearer
+from app.database.connection import get_db
+from app.models.models import User
 
 router = APIRouter(prefix="/telegram", tags=["telegram"])
 
@@ -25,6 +31,30 @@ async def notify_status():
     from app.services import notifications
 
     return {"data": {**notifications.status, "enabled": notifications.is_configured()}}
+
+_test_sent: Dict[int, float] = {}
+
+
+@router.post("/notify-test")
+async def notify_test(user_id: int = Depends(JWTBearer()), db: AsyncSession = Depends(get_db)):
+    """Sends the signed-in person a test notification from the bot (once a minute)."""
+    from app.services import notifications
+
+    now = time.time()
+    if now - _test_sent.get(user_id, 0) < 60:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={"error": {"code": "TOO_SOON", "message": "Try again in a minute"}},
+        )
+    _test_sent[user_id] = now
+    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one()
+    sent = await notifications.deliver({
+        "chat_id": user.telegramId,
+        "text": "🔔 Проверка: уведомления SpotChat работают.",
+        "button_text": "Открыть SpotChat",
+        "url": notifications.web_app_url(0).split("#")[0],
+    })
+    return {"data": {"queued": sent, "via": (notifications.status.get("lastDelivery") or {}).get("via")}}
 
 @router.post("/webhook", include_in_schema=False)
 async def telegram_webhook(

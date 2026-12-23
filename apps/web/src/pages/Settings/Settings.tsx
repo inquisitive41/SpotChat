@@ -110,6 +110,17 @@ export default function Settings() {
     }
   };
 
+  const [testState, setTestState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  const handleNotifyTest = async () => {
+    setTestState('sending');
+    try {
+      const response = await axios.post('/telegram/notify-test');
+      setTestState(response.data.data.queued ? 'sent' : 'failed');
+    } catch {
+      setTestState('failed');
+    }
+  };
+
   const handleDeleteHistory = async () => {
     setIsDeleting(true);
     try {
@@ -229,6 +240,21 @@ export default function Settings() {
                 <div className="w-5 h-5 rounded-full bg-tg-button-text shadow" />
               </button>
             </div>
+            {notifyMessages && (
+              <button
+                onClick={handleNotifyTest}
+                disabled={testState === 'sending'}
+                className="mt-4 w-full py-2.5 rounded-xl bg-tg-secondary-bg text-tg-accent text-xs font-semibold disabled:opacity-50"
+              >
+                {testState === 'sending'
+                  ? 'Отправка…'
+                  : testState === 'sent'
+                    ? 'Отправлено: проверьте чат с ботом'
+                    : testState === 'failed'
+                      ? 'Не удалось отправить. Попробуйте через минуту'
+                      : 'Прислать тестовое уведомление'}
+              </button>
+            )}
           </div>
         </div>
 
