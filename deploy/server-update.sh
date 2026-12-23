@@ -16,7 +16,6 @@ STATE_DIR=/var/lib/spotchat-deploy
 BACKUP_DIR=/var/backups/spotchat
 INSTALL_PATH=/usr/local/bin/spotchat-deploy
 CRON_FILE=/etc/cron.d/spotchat-deploy
-SEARCH_ROOT="${SPOTCHAT_SEARCH_ROOT:-/}"
 AUTO=false
 [ "${1:-}" = "--auto" ] && AUTO=true
 
