@@ -37,6 +37,8 @@ interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  /** Opened outside Telegram: there is no initData to sign in with */
+  isOutsideTelegram: boolean;
   error: string | null;
   authenticate: () => Promise<void>;
   updateUser: (updatedUser: User) => void;
@@ -52,6 +54,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   isAuthenticated: false,
   isLoading: false,
+  isOutsideTelegram: false,
   error: null,
 
   authenticate: async () => {
@@ -60,8 +63,13 @@ export const useAuthStore = create<AuthState>((set) => ({
       // Get initData from Telegram WebApp
       const initData = window.Telegram?.WebApp?.initData || '';
       
-      // FALLBACK for development outside Telegram: Use mock initData if empty
+      // Outside Telegram there is nothing to sign in with. Local development uses mock initData,
+      // which the server accepts only with DEMO_AUTH_ENABLED.
       let finalInitData = initData;
+      if (!finalInitData && !import.meta.env.DEV) {
+        set({ isLoading: false, isOutsideTelegram: true });
+        return;
+      }
       if (!finalInitData) {
         console.warn('Telegram WebApp is not available. Using mock initData.');
         finalInitData = 'query_id=AAHAAAAAA&user=%7B%22id%22%3A987654321%2C%22first_name%22%3A%22Guest%22%2C%22username%22%3A%22guest_user%22%7D&auth_date=1700000000&hash=mocked_hash_value';

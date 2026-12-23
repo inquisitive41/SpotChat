@@ -13,6 +13,7 @@ import ProfilePage from './pages/Profile/Profile.js';
 import EditProfile from './pages/EditProfile/EditProfile.js';
 import { usePresence } from './hooks/usePresence.js';
 import TabBar from './components/navigation/TabBar.js';
+import OpenInTelegram from './pages/OpenInTelegram/OpenInTelegram.js';
 
 // Layout wrapper for authenticated pages that should display the bottom navigation bar
 function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
@@ -27,7 +28,7 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  const { authenticate, isAuthenticated, isLoading, user } = useAuthStore();
+  const { authenticate, isAuthenticated, isLoading, isOutsideTelegram, user } = useAuthStore();
 
   useEffect(() => {
     // Authenticate user via Telegram initData on app start
@@ -49,6 +50,10 @@ export default function App() {
         <p className="text-sm font-semibold text-tg-hint">Загрузка SPOT CHAT...</p>
       </div>
     );
+  }
+
+  if (isOutsideTelegram) {
+    return <OpenInTelegram />;
   }
 
   if (!isAuthenticated) {
