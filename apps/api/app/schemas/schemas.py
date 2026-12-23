@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List
 from datetime import datetime
 
@@ -35,8 +35,31 @@ class CreateReportDto(BaseModel):
 class CreateConversationDto(BaseModel):
     targetUserId: int
 
+MAX_MESSAGE_LENGTH = 4096
+
 class SendMessageDto(BaseModel):
-    content: str = Field(..., min_length=1)
+    content: str = Field(..., min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    replyToId: Optional[int] = Field(None, ge=1)
+
+    @field_validator("content")
+    @classmethod
+    def not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message cannot be empty")
+        return value
+
+class EditMessageDto(BaseModel):
+    content: str = Field(..., max_length=MAX_MESSAGE_LENGTH)
+
+class ReactionDto(BaseModel):
+    emoji: str = Field(..., min_length=1, max_length=16)
+
+class MarkReadDto(BaseModel):
+    upToId: int = Field(..., ge=1)
+
+class WaveDto(BaseModel):
+    targetUserId: int
+    emoji: str = Field(..., min_length=1, max_length=16)
 
 # Response Schemas (Envelopes)
 class BaseEnvelope(BaseModel):

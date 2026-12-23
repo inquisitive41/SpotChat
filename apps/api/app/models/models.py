@@ -1,6 +1,7 @@
 import enum
 from datetime import datetime
 from sqlalchemy import Table, Column, Integer, BigInteger, String, Float, DateTime, Boolean, ForeignKey, Enum, Index, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import declarative_base, relationship
 from geoalchemy2 import Geometry
 
@@ -197,6 +198,22 @@ class Message(Base):
     content = Column(String, nullable=False)
     createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
     readAt = Column(DateTime, nullable=True)
+    # Added by app/database/migrations.py
+    type = Column(String(16), nullable=False, default="text", server_default="text")
+    replyToId = Column(Integer, ForeignKey("Message.id", ondelete="SET NULL"), nullable=True)
+    editedAt = Column(DateTime, nullable=True)
+    deletedAt = Column(DateTime, nullable=True)
+    deliveredAt = Column(DateTime, nullable=True)
+    updatedAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+    attachment = Column(JSONB, nullable=True)
 
     conversation = relationship("Conversation", back_populates="messages")
     sender = relationship("User")
+
+class MessageReaction(Base):
+    __tablename__ = "MessageReaction"
+
+    messageId = Column(Integer, ForeignKey("Message.id", ondelete="CASCADE"), primary_key=True)
+    userId = Column(Integer, ForeignKey("User.id", ondelete="CASCADE"), primary_key=True)
+    emoji = Column(String(16), nullable=False)
+    createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)

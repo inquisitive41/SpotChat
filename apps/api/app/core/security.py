@@ -116,7 +116,7 @@ def decode_access_token(token: str) -> Optional[int]:
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[ALGORITHM])
         return int(payload.get("sub"))
-    except (jwt.PyJWTError, ValueError):
+    except (jwt.PyJWTError, ValueError, TypeError):
         return None
 
 class JWTBearer(HTTPBearer):

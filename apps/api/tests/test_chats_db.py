@@ -1,0 +1,245 @@
+"""Chat API against a real PostgreSQL database.
+
+Runs only when TEST_DATABASE_URL points at a disposable database that already has
+db/001_init.sql applied (DATABASE_URL must be the same URL, since the app reads it
+at import). Without it the tests are skipped.
+"""
+import io
+import os
+from pathlib import Path
+
+import pytest
+
+TEST_DB = os.getenv("TEST_DATABASE_URL")
+pytestmark = pytest.mark.skipif(not TEST_DB, reason="TEST_DATABASE_URL is not set")
+
+if TEST_DB:
+    from fastapi.testclient import TestClient
+    from PIL import Image
+    from sqlalchemy import text
+
+    from app.core.security import create_access_token
+    from app.database.connection import engine
+    from app.database.migrations import run_migrations
+    from app.main import app
+    from app.services import chat_media
+
+
+SEED = '''
+TRUNCATE "MessageReaction", "Message", "ConversationParticipant", "Conversation", "Block",
+         "Profile", "User" RESTART IDENTITY CASCADE;
+INSERT INTO "User" (id, "telegramId", "firstName", status, "createdAt", "updatedAt", "lastSeenAt") VALUES
+  (1, 1001, 'Ali', 'ACTIVE', now(), now(), now()),
+  (2, 1002, 'Vali', 'ACTIVE', now(), now(), now()),
+  (3, 1003, 'Hidden', 'ACTIVE', now(), now(), now()),
+  (4, 1004, 'Stranger', 'ACTIVE', now(), now(), now());
+INSERT INTO "Profile" ("userId", "displayName", "locationVisibility", "isVisible", "trackingEnabled",
+                       "trackingInterval", "createdAt", "updatedAt") VALUES
+  (1, 'Ali', 'EXACT', true, false, 300, now(), now()),
+  (2, 'Vali', 'EXACT', true, false, 300, now(), now()),
+  (3, 'Hidden', 'HIDDEN', false, false, 300, now(), now()),
+  (4, 'Stranger', 'EXACT', true, false, 300, now(), now());
+INSERT INTO "Conversation" (id, "createdAt", "updatedAt") VALUES (1, now(), now());
+SELECT setval(pg_get_serial_sequence('"Conversation"', 'id'), 1);
+INSERT INTO "ConversationParticipant" ("conversationId", "userId", "joinedAt") VALUES (1, 1, now()), (1, 2, now());
+'''
+
+OLD_MESSAGE = '''INSERT INTO "Message" ("conversationId", "senderId", content, "createdAt")
+                 VALUES (1, 2, 'old message', now() - interval '1 hour')'''
+
+
+async def _exec(sql: str) -> None:
+    async with engine.begin() as conn:
+        for statement in [s for s in sql.split(";\n") if s.strip()]:
+            await conn.execute(text(statement))
+
+
+async def _reset_schema_extras() -> None:
+    # Simulate production before this release: no new columns yet
+    await _exec('''
+DROP TABLE IF EXISTS "MessageReaction";
+ALTER TABLE "Message" DROP COLUMN IF EXISTS "type", DROP COLUMN IF EXISTS "replyToId",
+  DROP COLUMN IF EXISTS "editedAt", DROP COLUMN IF EXISTS "deletedAt", DROP COLUMN IF EXISTS "deliveredAt",
+  DROP COLUMN IF EXISTS "updatedAt", DROP COLUMN IF EXISTS "attachment";
+TRUNCATE "Message", "ConversationParticipant", "Conversation", "Block", "Profile", "User" RESTART IDENTITY CASCADE
+''')
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(chat_media, "MEDIA_DIR", tmp_path)
+    with TestClient(app) as c:
+        c.portal.call(_reset_schema_extras)
+        # Rows written by the old API keep working after the upgrade
+        c.portal.call(_exec, SEED.replace('TRUNCATE "MessageReaction",', 'TRUNCATE'))
+        c.portal.call(_exec, OLD_MESSAGE)
+        c.portal.call(run_migrations, engine)
+        c.portal.call(run_migrations, engine)  # idempotent
+        yield c
+
+
+def auth(user_id: int) -> dict:
+    return {"Authorization": f"Bearer {create_access_token(user_id)}"}
+
+
+def jpeg_bytes(size=(2400, 1200)) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", size, (200, 30, 30)).save(out, format="PNG")
+    return out.getvalue()
+
+
+def test_full_chat_flow(client, tmp_path):
+    a, b = auth(1), auth(2)
+
+    page = client.get("/api/v1/chats/1/messages", headers=a).json()
+    assert [m["content"] for m in page["data"]] == ["old message"]
+    old = page["data"][0]
+    assert old["type"] == "text" and old["deliveredAt"]
+
+    listing = client.get("/api/v1/chats", headers=a).json()["data"]
+    assert listing[0]["unreadCount"] == 1
+    assert client.get("/api/v1/chats/unread", headers=a).json()["data"] == {"messages": 1, "chats": 1}
+
+    assert client.post("/api/v1/chats/1/read", headers=a, json={"upToId": old["id"]}).json()["data"]["read"] == 1
+    assert client.get("/api/v1/chats/unread", headers=a).json()["data"]["messages"] == 0
+
+    # Text, length limit, reply
+    assert client.post("/api/v1/chats/1/messages", headers=a, json={"content": "x" * 4097}).status_code == 422
+    assert client.post("/api/v1/chats/1/messages", headers=a, json={"content": "   "}).status_code == 422
+    sent = client.post(
+        "/api/v1/chats/1/messages", headers=a, json={"content": "**hi** _there_", "replyToId": old["id"]}
+    ).json()["data"]
+    assert sent["replyTo"]["content"] == "old message"
+    assert sent["readAt"] is None and sent["deliveredAt"] is None
+
+    cursor = client.get("/api/v1/chats/1/messages", headers=a).json()["cursor"]
+
+    # Partner polls: delivered, reads, reacts, sees typing
+    client.post("/api/v1/chats/1/typing", headers=a)
+    updates = client.get("/api/v1/chats/1/updates", headers=b, params={"since": cursor}).json()
+    assert updates["isTyping"] is True
+    assert any(m["id"] == sent["id"] for m in updates["data"])
+    client.post("/api/v1/chats/1/read", headers=b, json={"upToId": sent["id"]})
+    reacted = client.put(f"/api/v1/chats/1/messages/{sent['id']}/reaction", headers=b, json={"emoji": "🔥"})
+    assert reacted.json()["data"]["reactions"] == [{"emoji": "🔥", "count": 1, "mine": True}]
+    assert client.put(
+        f"/api/v1/chats/1/messages/{sent['id']}/reaction", headers=b, json={"emoji": "<b>"}
+    ).status_code == 400
+
+    mine = client.get("/api/v1/chats/1/updates", headers=a, params={"since": cursor}).json()["data"]
+    seen = next(m for m in mine if m["id"] == sent["id"])
+    assert seen["readAt"] and seen["reactions"] == [{"emoji": "🔥", "count": 1, "mine": False}]
+
+    # Edit and delete: only own messages
+    assert client.patch(f"/api/v1/chats/1/messages/{sent['id']}", headers=b, json={"content": "hack"}).status_code == 403
+    edited = client.patch(f"/api/v1/chats/1/messages/{sent['id']}", headers=a, json={"content": "edited"}).json()["data"]
+    assert edited["content"] == "edited" and edited["editedAt"]
+
+    # Image: re-encoded, resized, thumbnail, stored under the chat folder
+    image = client.post(
+        "/api/v1/chats/1/attachments", headers={**a, "Content-Type": "image/png"},
+        params={"kind": "image", "caption": "photo"}, content=jpeg_bytes(),
+    ).json()["data"]
+    att = image["attachment"]
+    assert image["type"] == "image" and image["content"] == "photo"
+    assert att["mime"] == "image/jpeg" and att["width"] == 1600 and att["height"] == 800
+    stored = tmp_path / att["url"][len("/media/"):]
+    assert stored.read_bytes().startswith(b"\xff\xd8\xff")
+    assert (tmp_path / att["thumbUrl"][len("/media/"):]).exists()
+
+    bad = client.post(
+        "/api/v1/chats/1/attachments", headers={**a, "Content-Type": "image/png"},
+        params={"kind": "image"}, content=b"<html><script>alert(1)</script>",
+    )
+    assert bad.status_code == 400
+
+    # Any file is stored as .bin so the web server never renders it
+    doc = client.post(
+        "/api/v1/chats/1/attachments", headers={**a, "Content-Type": "text/html"},
+        params={"kind": "file", "name": "../../evil<>.html"}, content=b"<script>alert(1)</script>",
+    ).json()["data"]
+    assert doc["attachment"]["url"].endswith(".bin")
+    assert "/" not in doc["attachment"]["name"] and "<" not in doc["attachment"]["name"]
+
+    voice = client.post(
+        "/api/v1/chats/1/attachments", headers={**a, "Content-Type": "audio/webm"},
+        params={"kind": "voice", "duration": 3.2}, content=b"\x1a\x45\xdf\xa3" + b"\x00" * 100,
+    ).json()["data"]
+    assert voice["attachment"]["url"].endswith(".webm") and voice["attachment"]["duration"] == 3.2
+    assert client.post(
+        "/api/v1/chats/1/attachments", headers=a, params={"kind": "voice"}, content=b"not audio"
+    ).status_code == 400
+
+    # A large file in parts, each under the reverse proxy's body limit
+    import secrets as _secrets
+    from app.routers import chats as chats_router
+    big = _secrets.token_bytes(2 * 1024 * 1024 + 123)
+    upload_id = _secrets.token_hex(16)
+    step = chats_router.UPLOAD_PART_BYTES
+    for offset in range(0, len(big), step):
+        part = client.post(
+            f"/api/v1/chats/1/uploads/{upload_id}", headers=a, params={"offset": offset},
+            content=big[offset:offset + step],
+        )
+        assert part.status_code == 200, part.text
+    assert client.post(
+        f"/api/v1/chats/1/uploads/{upload_id}", headers=a, params={"offset": 5}, content=b"x"
+    ).status_code == 409
+    assembled = client.post(
+        "/api/v1/chats/1/attachments", headers=a,
+        params={"kind": "file", "name": "big.zip", "mime": "application/zip", "uploadId": upload_id},
+    ).json()["data"]
+    assert assembled["attachment"]["size"] == len(big) and assembled["attachment"]["mime"] == "application/zip"
+    assert (tmp_path / assembled["attachment"]["url"][len("/media/"):]).read_bytes() == big
+    assert client.post(
+        "/api/v1/chats/1/attachments", headers=a, params={"kind": "file", "uploadId": upload_id}
+    ).status_code == 400
+    assert client.post(
+        "/api/v1/chats/1/attachments", headers=a, params={"kind": "file", "uploadId": "../../etc"}
+    ).status_code == 400
+
+    deleted = client.delete(f"/api/v1/chats/1/messages/{image['id']}", headers=a).json()["data"]
+    assert deleted["deletedAt"] and deleted["attachment"] is None and deleted["content"] == ""
+    assert not stored.exists()
+    assert client.delete(f"/api/v1/chats/1/messages/{old['id']}", headers=a).status_code == 403
+
+    # Pagination
+    for i in range(60):
+        client.post("/api/v1/chats/1/messages", headers=b, json={"content": f"m{i}"})
+    newest = client.get("/api/v1/chats/1/messages", headers=a).json()
+    assert len(newest["data"]) == 50 and newest["hasMore"] is True
+    older = client.get("/api/v1/chats/1/messages", headers=a, params={"before": newest["data"][0]["id"]}).json()
+    assert older["hasMore"] is False
+    assert older["data"][-1]["id"] < newest["data"][0]["id"]
+
+    # Strangers can't read the chat
+    assert client.get("/api/v1/chats/1/messages", headers=auth(4)).status_code == 403
+
+
+def test_wave_from_map(client):
+    a = auth(1)
+    first = client.post("/api/v1/chats/wave", headers=a, json={"targetUserId": 4, "emoji": "👋"})
+    assert first.status_code == 200
+    conversation_id = first.json()["data"]["conversationId"]
+    again = client.post("/api/v1/chats/wave", headers=a, json={"targetUserId": 4, "emoji": "🔥"})
+    assert again.status_code == 429
+
+    assert client.post("/api/v1/chats/wave", headers=a, json={"targetUserId": 3, "emoji": "👋"}).status_code == 404
+    assert client.post("/api/v1/chats/wave", headers=a, json={"targetUserId": 2, "emoji": "💩"}).status_code == 400
+    assert client.post("/api/v1/chats/wave", headers=a, json={"targetUserId": 1, "emoji": "👋"}).status_code == 400
+
+    listing = client.get("/api/v1/chats", headers=auth(4)).json()["data"]
+    chat = next(c for c in listing if c["id"] == conversation_id)
+    assert chat["latestMessage"]["type"] == "reaction" and chat["unreadCount"] == 1
+
+
+def test_rate_limit_is_per_user(client):
+    from app import main
+
+    main.rate_limit_records.clear()
+    for _ in range(main.USER_LIMIT):
+        assert client.get("/api/v1/chats/unread", headers=auth(1)).status_code == 200
+    assert client.get("/api/v1/chats/unread", headers=auth(1)).status_code == 429
+    # Another user behind the same proxy is not affected
+    assert client.get("/api/v1/chats/unread", headers=auth(2)).status_code == 200
+    main.rate_limit_records.clear()
