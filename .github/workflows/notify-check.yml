@@ -1,0 +1,31 @@
+name: Проверка уведомлений
+
+# Shows which way the production API can send chat notifications to Telegram
+on:
+  workflow_dispatch:
+    inputs:
+      wait_minutes:
+        description: Подождать перед проверкой (минуты), пока сервер обновится
+        default: '0'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Статус уведомлений
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Подождать обновления сервера
+        env:
+          WAIT_MINUTES: ${{ inputs.wait_minutes }}
+        run: |
+          case "$WAIT_MINUTES" in ''|*[!0-9]*) WAIT_MINUTES=0 ;; esac
+          [ "$WAIT_MINUTES" -le 15 ] || WAIT_MINUTES=15
+          sleep $((WAIT_MINUTES * 60))
+      - name: Запросить статус
+        run: |
+          curl -fsS --max-time 20 https://spotchat.uz/api/v1/telegram/notify-status | tee status.json
+          echo
+          curl -fsS --max-time 20 -o /dev/null -w 'chats/unread без токена: HTTP %{http_code}\n' https://spotchat.uz/api/v1/chats/unread || true

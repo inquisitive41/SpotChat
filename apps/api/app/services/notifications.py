@@ -1,15 +1,20 @@
 """Telegram notifications about new chat messages for people who are not in the app.
 
-The production server cannot open connections to api.telegram.org, so the API hands
-each notification to the Supabase function (supabase/functions/telegram-webhook), which
-sends it with the bot. Both sides share NOTIFY_SECRET. Without NOTIFY_URL and
-NOTIFY_SECRET nothing is sent.
+Ways to reach Telegram, tried in this order, so nothing has to be set up by hand:
+1. Straight to the Bot API with TELEGRAM_BOT_TOKEN (TELEGRAM_API_BASE and the usual
+   HTTPS_PROXY variables are honoured). The production server may not be able to open
+   connections to api.telegram.org, so this is probed at startup and after failures.
+2. Through the database: Supabase's pg_net extension sends the request from Supabase's
+   network. Used only if the extension is already installed; the API never installs it.
+3. Through the Supabase function (supabase/functions/telegram-webhook) when NOTIFY_URL and
+   NOTIFY_SECRET are set.
 
 A burst of messages gives one notification: the API waits a little, then counts what is
 still unread, and stays quiet about the same chat until the person reads it or a while
 passes. The text never contains the messages themselves.
 """
 import asyncio
+import json
 import logging
 import os
 import time
@@ -50,8 +55,147 @@ def is_active(user_id: int) -> bool:
     return time.time() - last_activity.get(user_id, 0) <= ACTIVE_SECONDS
 
 
-def is_configured() -> bool:
+def bot_token() -> str:
+    return os.getenv("TELEGRAM_BOT_TOKEN", "")
+
+
+def api_base() -> str:
+    return os.getenv("TELEGRAM_API_BASE", "https://api.telegram.org").rstrip("/")
+
+
+def relay_configured() -> bool:
     return bool(os.getenv("NOTIFY_URL") and os.getenv("NOTIFY_SECRET"))
+
+
+def is_configured() -> bool:
+    return os.getenv("CHAT_NOTIFICATIONS", "on").lower() != "off" and bool(bot_token() or relay_configured())
+
+
+# What we know about each way out; shown by GET /api/v1/telegram/notify-status
+status: Dict[str, object] = {
+    "direct": "unknown",
+    "directCheckedAt": None,
+    "pgNet": "unknown",
+    "relay": False,
+    "lastDelivery": None,
+}
+DIRECT_RETRY_SECONDS = 10 * 60
+_direct_down_until = 0.0
+
+
+def _now_iso() -> str:
+    return datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+
+
+async def probe() -> None:
+    """Logs once whether the Bot API and pg_net can be used. Never raises."""
+    global _direct_down_until
+    status["relay"] = relay_configured()
+    if bot_token():
+        try:
+            async with httpx.AsyncClient(timeout=6.0) as client:
+                response = await client.get(f"{api_base()}/bot{bot_token()}/getMe")
+            status["direct"] = "ok" if response.status_code == 200 else f"http {response.status_code}"
+        except httpx.HTTPError as exc:
+            status["direct"] = "unreachable"
+            _direct_down_until = time.time() + DIRECT_RETRY_SECONDS
+            logger.warning("api.telegram.org is not reachable from this server: %s", type(exc).__name__)
+        status["directCheckedAt"] = _now_iso()
+    else:
+        status["direct"] = "no token"
+    try:
+        from app.database.connection import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as db:
+            installed = (await db.execute(
+                text("SELECT 1 FROM pg_extension WHERE extname = 'pg_net'")
+            )).scalar_one_or_none()
+        status["pgNet"] = "installed" if installed else "not installed"
+    except Exception as exc:  # noqa: BLE001
+        status["pgNet"] = f"error {type(exc).__name__}"
+    logger.info(
+        "Chat notifications: direct=%s pg_net=%s relay=%s",
+        status["direct"], status["pgNet"], status["relay"],
+    )
+
+
+def telegram_body(payload: dict) -> dict:
+    return {
+        "chat_id": payload["chat_id"],
+        "text": payload["text"],
+        "reply_markup": {
+            "inline_keyboard": [[{"text": payload["button_text"], "web_app": {"url": payload["url"]}}]]
+        },
+    }
+
+
+async def _send_direct(payload: dict) -> Optional[bool]:
+    """True sent, False refused by Telegram, None could not connect."""
+    global _direct_down_until
+    if not bot_token() or time.time() < _direct_down_until:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+            response = await client.post(f"{api_base()}/bot{bot_token()}/sendMessage", json=telegram_body(payload))
+    except httpx.HTTPError as exc:
+        _direct_down_until = time.time() + DIRECT_RETRY_SECONDS
+        status["direct"] = "unreachable"
+        status["directCheckedAt"] = _now_iso()
+        logger.warning("Direct Telegram send failed: %s", type(exc).__name__)
+        return None
+    status["direct"] = "ok"
+    status["directCheckedAt"] = _now_iso()
+    if response.status_code == 200:
+        return True
+    # 403: the person never started the bot or blocked it
+    if response.status_code not in (400, 403):
+        logger.warning("Telegram answered %s", response.status_code)
+    return False
+
+
+async def _send_pg_net(payload: dict) -> Optional[bool]:
+    """Queues the request in Supabase's pg_net; Supabase sends it within a second or two."""
+    if not bot_token() or status.get("pgNet") != "installed":
+        return None
+    from app.database.connection import AsyncSessionLocal
+
+    try:
+        async with AsyncSessionLocal() as db:
+            await db.execute(
+                text("SELECT net.http_post(url := :url, body := CAST(:body AS jsonb), timeout_milliseconds := 10000)"),
+                {"url": f"{api_base()}/bot{bot_token()}/sendMessage", "body": json.dumps(telegram_body(payload))},
+            )
+            await db.commit()
+        return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("pg_net send failed: %s", type(exc).__name__)
+        return None
+
+
+async def _send_relay(payload: dict) -> Optional[bool]:
+    if not relay_configured():
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+            response = await client.post(
+                os.environ["NOTIFY_URL"],
+                json=payload,
+                headers={"X-SpotChat-Notify-Secret": os.environ["NOTIFY_SECRET"]},
+            )
+        return response.status_code == 200
+    except httpx.HTTPError as exc:
+        logger.warning("Notification relay unreachable: %s", type(exc).__name__)
+        return None
+
+
+async def deliver(payload: dict) -> bool:
+    for name, send in (("direct", _send_direct), ("pg_net", _send_pg_net), ("relay", _send_relay)):
+        result = await send(payload)
+        if result is not None:
+            status["lastDelivery"] = {"via": name, "ok": result, "at": _now_iso()}
+            return result
+    status["lastDelivery"] = {"via": None, "ok": False, "at": _now_iso()}
+    return False
 
 
 def web_app_url(conversation_id: int) -> str:
@@ -65,24 +209,6 @@ def plural_messages(count: int) -> str:
     if count % 10 in (2, 3, 4) and count % 100 not in (12, 13, 14):
         return f"{count} новых сообщения"
     return f"{count} новых сообщений"
-
-
-async def deliver(payload: dict) -> bool:
-    """Posts one notification to the Supabase function. Returns True when Telegram accepted it."""
-    try:
-        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
-            response = await client.post(
-                os.environ["NOTIFY_URL"],
-                json=payload,
-                headers={"X-SpotChat-Notify-Secret": os.environ["NOTIFY_SECRET"]},
-            )
-        if response.status_code != 200:
-            logger.warning("Notification relay answered %s: %s", response.status_code, response.text[:200])
-            return False
-        return True
-    except httpx.HTTPError as exc:
-        logger.warning("Notification relay unreachable: %s", exc)
-        return False
 
 
 def schedule(recipient_id: int, conversation_id: int, sender_id: int) -> None:

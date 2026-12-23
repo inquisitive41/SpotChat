@@ -1,3 +1,4 @@
+import asyncio
 import os
 import time
 from contextlib import asynccontextmanager
@@ -22,6 +23,8 @@ async def lifespan(_app: FastAPI):
         from app.database.migrations import run_migrations
 
         await run_migrations(engine)
+        # In the background: the health check must not wait for Telegram
+        _app.state.notify_probe = asyncio.create_task(notifications.probe())
     yield
 
 # Initialize FastAPI App

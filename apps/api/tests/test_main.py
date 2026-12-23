@@ -67,3 +67,35 @@ def test_auth_login_endpoint_validation():
 
 def test_presence_requires_auth():
     assert client.post("/api/v1/me/presence").status_code == 401
+
+
+def test_notification_falls_back_when_telegram_unreachable(monkeypatch):
+    import asyncio
+    from app.services import notifications
+
+    calls = []
+
+    async def direct(payload):
+        calls.append("direct")
+        return None  # could not connect
+
+    async def pg_net(payload):
+        calls.append("pg_net")
+        return True
+
+    async def relay(payload):
+        calls.append("relay")
+        return True
+
+    monkeypatch.setattr(notifications, "_send_direct", direct)
+    monkeypatch.setattr(notifications, "_send_pg_net", pg_net)
+    monkeypatch.setattr(notifications, "_send_relay", relay)
+    assert asyncio.run(notifications.deliver({"chat_id": 1, "text": "t", "button_text": "b", "url": "u"})) is True
+    assert calls == ["direct", "pg_net"]
+    assert notifications.status["lastDelivery"]["via"] == "pg_net"
+
+
+def test_notify_status_has_no_secrets(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:SECRET")
+    body = client.get("/api/v1/telegram/notify-status").json()["data"]
+    assert "SECRET" not in str(body) and "direct" in body

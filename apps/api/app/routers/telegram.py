@@ -19,6 +19,13 @@ async def bot_info():
     username = os.getenv("TELEGRAM_BOT_USERNAME", "").lstrip("@") or DEFAULT_BOT_USERNAME
     return {"data": {"username": username}}
 
+@router.get("/notify-status", include_in_schema=False)
+async def notify_status():
+    """Which way chat notifications can reach Telegram from this server (no secrets)."""
+    from app.services import notifications
+
+    return {"data": {**notifications.status, "enabled": notifications.is_configured()}}
+
 @router.post("/webhook", include_in_schema=False)
 async def telegram_webhook(
     update: Dict[str, Any] = Body(...),
