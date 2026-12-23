@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useStartChat } from '../../hooks/useStartChat.js';
-import { Heart, MessageCircle, MapPin, X, AlertCircle } from 'lucide-react';
+import { Heart, MessageCircle, MapPin, X } from 'lucide-react';
 
 interface FavoriteUser {
   id: number;

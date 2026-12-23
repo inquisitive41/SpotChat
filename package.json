@@ -14,9 +14,9 @@
     "dev:web": "npm run dev --workspace=apps/web",
     "dev:api": "uvicorn app.main:app --reload --port 3000 --app-dir apps/api",
     "setup-db": "npx prisma@6.4.0 db push && node prisma/apply-postgis.js && npx prisma@6.4.0 db seed",
-    "build": "npm run build --workspaces",
-    "lint": "npm run lint --workspaces",
-    "typecheck": "npm run typecheck --workspaces"
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
     "typescript": "^5.3.3",

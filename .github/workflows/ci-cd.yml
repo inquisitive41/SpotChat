@@ -41,6 +41,12 @@ jobs:
   api:
     name: Проверка API
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      # Тесты не подключаются к базе, но app.main требует DATABASE_URL при импорте
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/spotchat
     steps:
       - name: Получить исходный код
         uses: actions/checkout@v4
@@ -49,10 +55,11 @@ jobs:
         with:
           python-version: '3.11'
           cache: pip
+          cache-dependency-path: apps/api/requirements.txt
       - name: Установить зависимости API
-        run: python -m pip install -r apps/api/requirements.lock pytest
+        run: python -m pip install -r requirements.txt
       - name: Запустить тесты API
-        run: python -m pytest apps/api/tests -q
+        run: python -m pytest tests -q
 
   containers:
     name: Проверка Docker образов
@@ -64,7 +71,7 @@ jobs:
       - name: Собрать API образ
         run: docker build --tag spotchat-api:ci apps/api
       - name: Собрать web образ
-        run: docker build --tag spotchat-web:ci apps/web
+        run: docker build --file apps/web/Dockerfile --tag spotchat-web:ci .
 
   publish:
     name: Опубликовать API образ

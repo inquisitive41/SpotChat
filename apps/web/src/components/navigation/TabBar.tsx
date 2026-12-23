@@ -1,4 +1,3 @@
-import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Map, Compass, MessageSquare, Heart, User } from 'lucide-react';
 import { hapticTap } from '../../telegram.js';

@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/__pycache__
+.git
+.github
+media
+apps/api/media
+.env

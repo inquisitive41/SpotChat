@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import FilterButton from '../../components/filters/FilterButton.js';
 import FilterDrawer from '../../components/filters/FilterDrawer.js';
