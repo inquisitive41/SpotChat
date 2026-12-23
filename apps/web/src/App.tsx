@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { useAuthStore } from './store/auth.store.js';
 import { useLocationStore } from './store/location.store.js';
 import Onboarding from './pages/Onboarding/Onboarding.js';
@@ -14,6 +14,18 @@ import EditProfile from './pages/EditProfile/EditProfile.js';
 import { usePresence } from './hooks/usePresence.js';
 import TabBar from './components/navigation/TabBar.js';
 import OpenInTelegram from './pages/OpenInTelegram/OpenInTelegram.js';
+import WebLogin from './pages/WebLogin/WebLogin.js';
+import WebLoginApprove from './pages/WebLoginApprove/WebLoginApprove.js';
+import { telegramStartParam } from './platform.js';
+
+/** A t.me/...?startapp=weblogin-CODE link opens the website sign-in confirmation. */
+function StartParamRedirect({ enabled }: { enabled: boolean }) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (enabled && telegramStartParam().startsWith('weblogin-')) navigate('/web-login');
+  }, [enabled, navigate]);
+  return null;
+}
 
 // Layout wrapper for authenticated pages that should display the bottom navigation bar
 function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
@@ -28,7 +40,7 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  const { authenticate, isAuthenticated, isLoading, isOutsideTelegram, user } = useAuthStore();
+  const { authenticate, isAuthenticated, isLoading, isOutsideTelegram, needsWebLogin, user } = useAuthStore();
 
   useEffect(() => {
     // Authenticate user via Telegram initData on app start
@@ -52,6 +64,10 @@ export default function App() {
     );
   }
 
+  if (needsWebLogin && !isAuthenticated) {
+    return <WebLogin />;
+  }
+
   if (isOutsideTelegram) {
     return <OpenInTelegram />;
   }
@@ -65,6 +81,7 @@ export default function App() {
 
   return (
     <Router>
+      <StartParamRedirect enabled={!needsOnboarding} />
       <Routes>
         <Route
           path="/onboarding"
@@ -147,6 +164,10 @@ export default function App() {
           element={
             !needsOnboarding ? <Chat /> : <Navigate to="/onboarding" replace />
           }
+        />
+        <Route
+          path="/web-login"
+          element={!needsOnboarding ? <WebLoginApprove /> : <Navigate to="/onboarding" replace />}
         />
         <Route
           path="/settings"

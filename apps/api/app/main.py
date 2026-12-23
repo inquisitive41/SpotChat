@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from app.services.photo_service import MEDIA_DIR
 from app.core.security import decode_access_token
 from app.services import notifications
+from app.core.client_ip import client_ip as get_client_ip
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -58,7 +59,6 @@ rate_limit_records: Dict[str, List[float]] = {}
 LIMIT = 100
 USER_LIMIT = 300
 WINDOW_SECONDS = 60.0
-LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
 
 def rate_limit_key(request: Request) -> tuple:
@@ -69,12 +69,7 @@ def rate_limit_key(request: Request) -> tuple:
             notifications.mark_active(user_id)
             return f"user:{user_id}", USER_LIMIT
 
-    client_ip = request.client.host if request.client else "unknown"
-    # Trust proxy headers only from the local reverse proxy
-    if client_ip in LOOPBACK_HOSTS:
-        forwarded = request.headers.get("x-real-ip") or request.headers.get("x-forwarded-for", "").split(",")[-1]
-        if forwarded.strip():
-            client_ip = forwarded.strip()
+    client_ip = get_client_ip(request)
     return f"ip:{client_ip}", LIMIT
 
 

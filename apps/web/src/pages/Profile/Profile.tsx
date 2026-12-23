@@ -11,8 +11,8 @@ import {
   EyeOff,
   LogOut,
   MapPin,
-  Pencil,
-} from 'lucide-react';
+  Pencil, Globe } from 'lucide-react';
+import { isWebHost } from '../../platform.js';
 
 export default function ProfilePage() {
   const { user, updateProfile, logout } = useAuthStore();
@@ -173,6 +173,20 @@ export default function ProfilePage() {
               <p className="text-[10px] text-tg-hint mt-0.5">Управление координатами и историей</p>
             </div>
           </button>
+          {!isWebHost() && (
+            <button
+              onClick={() => navigate('/web-login')}
+              className="w-full p-4 bg-tg-bg border border-tg-secondary-bg/60 hover:bg-tg-secondary-bg/25 rounded-2xl flex items-center space-x-3 text-left transition-colors"
+            >
+              <div className="p-2 rounded-xl bg-tg-secondary-bg text-tg-accent">
+                <Globe size={18} />
+              </div>
+              <div className="flex-1">
+                <h4 className="font-bold text-sm">Вход на сайте</h4>
+                <p className="text-[10px] text-tg-hint mt-0.5">SpotChat в браузере: app.spotchat.uz</p>
+              </div>
+            </button>
+          )}
         </div>
 
         {/* Logout Section */}

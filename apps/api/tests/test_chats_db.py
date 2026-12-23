@@ -302,3 +302,32 @@ def test_notifications_batch_and_skip_active(client, monkeypatch):
     client.post("/api/v1/chats/wave", headers=a, json={"targetUserId": 4, "emoji": "👋"})
     client.portal.call(asyncio.sleep, 0.6)
     assert sent[-1]["chat_id"] == 1004 and "реакцию с карты" in sent[-1]["text"]
+
+
+def test_website_sign_in_with_code(client):
+    from app.routers import auth as auth_router
+
+    auth_router.web_logins.clear()
+    auth_router.web_codes.clear()
+    started = client.post("/api/v1/auth/web/start", headers={"User-Agent": "TestBrowser/1.0"}).json()["data"]
+    request_id, code = started["requestId"], started["code"]
+    assert client.post("/api/v1/auth/web/poll", json={"requestId": request_id}).json()["data"]["status"] == "pending"
+
+    # Confirming needs a signed-in Mini App session
+    assert client.post("/api/v1/auth/web/approve", json={"code": code}).status_code in (401, 403)
+    assert client.post("/api/v1/auth/web/approve", headers=auth(2), json={"code": "WRONG-CODE"}).status_code == 404
+    lookup = client.post("/api/v1/auth/web/lookup", headers=auth(2), json={"code": code.lower()}).json()["data"]
+    assert lookup["userAgent"] == "TestBrowser/1.0"
+    assert client.post("/api/v1/auth/web/approve", headers=auth(2), json={"code": code}).status_code == 200
+    # A confirmed code can't be confirmed again by someone else
+    assert client.post("/api/v1/auth/web/approve", headers=auth(4), json={"code": code}).status_code == 404
+
+    done = client.post("/api/v1/auth/web/poll", json={"requestId": request_id}).json()["data"]
+    assert done["status"] == "approved" and done["user"]["id"] == 2
+    # The session works and is handed out only once
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {done['token']}"}).json()["data"]["user"]["id"] == 2
+    assert client.post("/api/v1/auth/web/poll", json={"requestId": request_id}).status_code == 404
+
+    for _ in range(auth_router.WEB_LOGIN_PER_IP):
+        client.post("/api/v1/auth/web/start")
+    assert client.post("/api/v1/auth/web/start").status_code == 429

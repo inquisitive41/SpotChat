@@ -99,3 +99,19 @@ def test_notify_status_has_no_secrets(monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:SECRET")
     body = client.get("/api/v1/telegram/notify-status").json()["data"]
     assert "SECRET" not in str(body) and "direct" in body
+
+
+def test_client_ip_behind_two_local_proxies():
+    from starlette.requests import Request
+    from app.core.client_ip import client_ip
+
+    def make(host, headers):
+        return Request({
+            "type": "http", "client": (host, 1),
+            "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
+        })
+
+    assert client_ip(make("203.0.113.9", {"X-Forwarded-For": "1.1.1.1"})) == "203.0.113.9"
+    # app.spotchat.uz -> spotchat.uz -> API: forged entry on the left is ignored
+    assert client_ip(make("127.0.0.1", {"X-Forwarded-For": "6.6.6.6, 198.51.100.7, 127.0.0.1", "X-Real-IP": "127.0.0.1"})) == "198.51.100.7"
+    assert client_ip(make("127.0.0.1", {"X-Real-IP": "198.51.100.8"})) == "198.51.100.8"

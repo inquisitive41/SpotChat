@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import axios from 'axios';
+import { isWebHost } from '../platform.js';
 
 interface CatalogItem {
   id: number;
@@ -22,7 +23,7 @@ export interface Profile {
   goals: CatalogItem[];
 }
 
-interface User {
+export interface User {
   id: number;
   telegramId: string;
   username?: string;
@@ -40,6 +41,9 @@ interface AuthState {
   isLoading: boolean;
   /** Opened outside Telegram: there is no initData to sign in with */
   isOutsideTelegram: boolean;
+  /** On the website: sign in by confirming a code in the Mini App */
+  needsWebLogin: boolean;
+  completeWebLogin: (token: string, user: User) => void;
   error: string | null;
   authenticate: () => Promise<void>;
   updateUser: (updatedUser: User) => void;
@@ -57,6 +61,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   // authenticate() runs on start; until then neither the app nor the sign-in screen is shown
   isLoading: true,
   isOutsideTelegram: false,
+  needsWebLogin: false,
   error: null,
 
   authenticate: async () => {
@@ -67,6 +72,26 @@ export const useAuthStore = create<AuthState>((set) => ({
       
       // Outside Telegram there is nothing to sign in with. Local development uses mock initData,
       // which the server accepts only with DEMO_AUTH_ENABLED.
+      // The website keeps its session in this browser
+      if (!initData && isWebHost()) {
+        const saved = localStorage.getItem('spot_chat_token');
+        if (saved) {
+          try {
+            const response = await axios.get('/auth/me', { headers: { Authorization: `Bearer ${saved}` } });
+            const { token, user } = response.data.data;
+            localStorage.setItem('spot_chat_token', token);
+            axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+            set({ token, user, isAuthenticated: true, isLoading: false, needsWebLogin: false });
+            return;
+          } catch (err: any) {
+            if (err.response?.status !== 401 && err.response?.status !== 403) throw err;
+            localStorage.removeItem('spot_chat_token');
+          }
+        }
+        set({ isLoading: false, needsWebLogin: true });
+        return;
+      }
+
       let finalInitData = initData;
       if (!finalInitData && !import.meta.env.DEV) {
         set({ isLoading: false, isOutsideTelegram: true });
@@ -105,6 +130,12 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
+  completeWebLogin: (token: string, user: User) => {
+    localStorage.setItem('spot_chat_token', token);
+    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    set({ token, user, isAuthenticated: true, needsWebLogin: false, isLoading: false });
+  },
+
   updateUser: (updatedUser: User) => {
     set({ user: updatedUser });
   },
@@ -121,6 +152,6 @@ export const useAuthStore = create<AuthState>((set) => ({
   logout: () => {
     localStorage.removeItem('spot_chat_token');
     delete axios.defaults.headers.common['Authorization'];
-    set({ token: null, user: null, isAuthenticated: false });
+    set({ token: null, user: null, isAuthenticated: false, needsWebLogin: isWebHost() });
   },
 }));
