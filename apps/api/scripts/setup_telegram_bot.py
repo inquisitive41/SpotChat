@@ -7,7 +7,7 @@ The /start reply and the inline mode button come from the webhook
 
 Every call is idempotent, so the script can be run again at any time. It needs
 TELEGRAM_BOT_TOKEN and WEB_APP_URL in the environment. The production server cannot
-reach api.telegram.org, so it is run from GitHub Actions (.github/workflows/telegram-bot.yml)
+reach api.telegram.org, so it is run from GitHub Actions (the bot job of .github/workflows/deploy.yml)
 or any computer that can.
 
     python scripts/setup_telegram_bot.py

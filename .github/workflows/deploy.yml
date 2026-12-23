@@ -1,0 +1,225 @@
+name: Деплой
+
+# Запускается после зелёного «SpotChat CI/CD» на main или вручную (Actions → Деплой → Run workflow).
+# Каждая часть выполняется, только когда для неё заданы настройки, иначе пропускается с предупреждением.
+#
+# Variables (Settings → Secrets and variables → Actions → Variables):
+#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_PORT (по умолчанию 22)
+#   DEPLOY_PATH          папка на сервере с docker-compose.supabase.yml и .env
+#   WEB_ROOT             папка, из которой nginx отдаёт веб-клиент
+#   DEPLOY_DOCKER_SUDO   "true", если docker на сервере нужен через sudo
+#   WEB_APP_URL          адрес Mini App, например https://spotchat.uz/
+#   TELEGRAM_BOT_USERNAME  имя бота без @
+#   MAPTILER_KEY         ключ карты MapTiler (попадает в клиент, поэтому не секрет)
+#   SUPABASE_PROJECT_REF id проекта Supabase
+# Secrets (Settings → Secrets and variables → Actions → Secrets):
+#   DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS (необязательно), TELEGRAM_BOT_TOKEN, SUPABASE_ACCESS_TOKEN
+
+on:
+  workflow_run:
+    workflows: [SpotChat CI/CD]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spotchat-deploy
+  cancel-in-progress: false
+
+env:
+  REF: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  config:
+    name: Проверить настройки
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.check.outputs.server }}
+      web: ${{ steps.check.outputs.web }}
+      api: ${{ steps.check.outputs.api }}
+      supabase: ${{ steps.check.outputs.supabase }}
+      bot: ${{ steps.check.outputs.bot }}
+    steps:
+      - name: Проверить переменные и секреты
+        id: check
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          WEB_ROOT: ${{ vars.WEB_ROOT }}
+          WEB_APP_URL: ${{ vars.WEB_APP_URL }}
+          TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          HAS_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY != '' }}
+          HAS_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN != '' }}
+          HAS_SUPABASE_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN != '' }}
+        run: |
+          set -eu
+          ok() { echo "$1=true" >> "$GITHUB_OUTPUT"; }
+          skip() { echo "::warning::$1 пропущен: нужно $2"; }
+          # Values reach the server's shell and .env, so they must be plain
+          for v in "$DEPLOY_HOST" "$DEPLOY_USER" "$DEPLOY_PATH" "$WEB_ROOT" "$WEB_APP_URL" "$TELEGRAM_BOT_USERNAME"; do
+            if printf '%s' "$v" | grep -q '[^A-Za-z0-9._:/@~+-]'; then
+              echo "::error::Переменная содержит недопустимые символы: $v"; exit 1
+            fi
+          done
+          if [ -n "$TELEGRAM_BOT_USERNAME" ] && ! printf '%s' "$TELEGRAM_BOT_USERNAME" | grep -Eq '^[A-Za-z0-9_]+$'; then
+            echo "::error::TELEGRAM_BOT_USERNAME — только имя бота, без @ и ссылки"; exit 1
+          fi
+          if [ -n "$WEB_APP_URL" ] && ! printf '%s' "$WEB_APP_URL" | grep -q '^https://'; then
+            echo "::error::WEB_APP_URL должен начинаться с https://"; exit 1
+          fi
+          if [ -n "$DEPLOY_HOST" ] && [ -n "$DEPLOY_USER" ] && [ "$HAS_SSH_KEY" = "true" ]; then
+            ok server
+            if [ -n "$WEB_ROOT" ]; then ok web; else skip "Деплой веб-клиента" "WEB_ROOT"; fi
+            if [ -n "$DEPLOY_PATH" ]; then ok api; else skip "Деплой API" "DEPLOY_PATH"; fi
+          else
+            skip "Деплой на сервер" "DEPLOY_HOST, DEPLOY_USER и секрет DEPLOY_SSH_KEY"
+          fi
+          if [ -n "$SUPABASE_PROJECT_REF" ] && [ "$HAS_SUPABASE_TOKEN" = "true" ]; then ok supabase
+          else skip "Деплой функции Supabase" "SUPABASE_PROJECT_REF и секрет SUPABASE_ACCESS_TOKEN"; fi
+          if [ -n "$WEB_APP_URL" ] && [ "$HAS_BOT_TOKEN" = "true" ]; then ok bot
+          else skip "Настройка бота" "WEB_APP_URL и секрет TELEGRAM_BOT_TOKEN"; fi
+
+  web:
+    name: Веб-клиент на сервер
+    needs: config
+    if: needs.config.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Собрать веб-клиент
+        env:
+          VITE_TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME }}
+          VITE_MAPTILER_KEY: ${{ vars.MAPTILER_KEY }}
+        run: |
+          npm ci --workspace=@spot-chat/web --include-workspace-root
+          npm run build --workspace=@spot-chat/web
+      - name: Подготовить SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+          PORT: ${{ vars.DEPLOY_PORT || '22' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          if [ -n "$KNOWN_HOSTS" ]; then printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else ssh-keyscan -p "$PORT" "$HOST" > ~/.ssh/known_hosts; fi
+      - name: Загрузить файлы
+        env:
+          HOST: ${{ vars.DEPLOY_HOST }}
+          USER: ${{ vars.DEPLOY_USER }}
+          PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          WEB_ROOT: ${{ vars.WEB_ROOT }}
+        run: |
+          # No --delete: the folder may hold files that are not part of the build
+          rsync -rlz --chmod=D755,F644 -e "ssh -i ~/.ssh/id_deploy -p $PORT" \
+            apps/web/dist/ "$USER@$HOST:$WEB_ROOT/"
+
+  api:
+    name: API на сервер
+    needs: config
+    if: needs.config.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+      - name: Подготовить SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+          PORT: ${{ vars.DEPLOY_PORT || '22' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          if [ -n "$KNOWN_HOSTS" ]; then printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else ssh-keyscan -p "$PORT" "$HOST" > ~/.ssh/known_hosts; fi
+      - name: Загрузить код API
+        env:
+          HOST: ${{ vars.DEPLOY_HOST }}
+          USER: ${{ vars.DEPLOY_USER }}
+          PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+        run: |
+          SSH="ssh -i $HOME/.ssh/id_deploy -p $PORT"
+          rsync -rlz --delete --exclude=__pycache__/ --exclude=/media/ --exclude=.env -e "$SSH" \
+            apps/api/ "$USER@$HOST:$DEPLOY_PATH/apps/api/"
+          rsync -lz -e "$SSH" docker-compose.supabase.yml "$USER@$HOST:$DEPLOY_PATH/"
+      - name: Перезапустить API
+        env:
+          HOST: ${{ vars.DEPLOY_HOST }}
+          USER: ${{ vars.DEPLOY_USER }}
+          PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          SUDO: ${{ vars.DEPLOY_DOCKER_SUDO == 'true' && 'sudo' || '' }}
+          WEB_APP_URL: ${{ vars.WEB_APP_URL }}
+          TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME }}
+        run: |
+          ssh -i ~/.ssh/id_deploy -p "$PORT" "$USER@$HOST" bash -s -- \
+            "$DEPLOY_PATH" "${SUDO:-none}" "${WEB_APP_URL:-none}" "${TELEGRAM_BOT_USERNAME:-none}" <<'REMOTE'
+          set -eu
+          cd "$1"
+          sudo_cmd=""; [ "$2" = "sudo" ] && sudo_cmd="sudo -n"
+          [ -f .env ] || { echo ".env не найден в $1"; exit 1; }
+          set_env() {
+            [ "$2" = "none" ] && return 0
+            if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else printf '%s=%s\n' "$1" "$2" >> .env; fi
+          }
+          set_env WEB_APP_URL "$3"
+          set_env TELEGRAM_BOT_USERNAME "$4"
+          $sudo_cmd docker compose -f docker-compose.supabase.yml up -d --build api
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then echo "API отвечает"; exit 0; fi
+            sleep 2
+          done
+          echo "API не ответил за 60 секунд"; $sudo_cmd docker compose -f docker-compose.supabase.yml logs --tail 50 api; exit 1
+          REMOTE
+
+  supabase:
+    name: Функция Supabase
+    needs: config
+    if: needs.config.outputs.supabase == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Задеплоить telegram-webhook
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: supabase functions deploy telegram-webhook --project-ref "$PROJECT_REF" --no-verify-jwt
+
+  bot:
+    name: Настройка Telegram бота
+    needs: config
+    if: needs.config.outputs.bot == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Кнопка меню, описания и команды
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          WEB_APP_URL: ${{ vars.WEB_APP_URL }}
+        run: python apps/api/scripts/setup_telegram_bot.py
