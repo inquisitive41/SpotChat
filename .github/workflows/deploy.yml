@@ -117,7 +117,10 @@ jobs:
             gh release create web-latest --prerelease --title "Веб-клиент (последняя сборка main)" \
               --notes "Собирается автоматически после зелёного CI на main." --target "$REF"
           fi
+          cp apps/web/dist/version.txt version.txt
+          # version.txt last: the server reads it to decide whether to download the build
           gh release upload web-latest web-dist.tar.gz --clobber
+          gh release upload web-latest version.txt --clobber
           gh release edit web-latest --notes "Сборка коммита $REF. Собирается автоматически после зелёного CI на main."
 
   web:
