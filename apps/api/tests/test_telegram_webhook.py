@@ -45,4 +45,4 @@ def test_bot_username_is_public(monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_USERNAME", "@spot_bot")
     assert client.get("/api/v1/telegram/bot").json() == {"data": {"username": "spot_bot"}}
     monkeypatch.delenv("TELEGRAM_BOT_USERNAME")
-    assert client.get("/api/v1/telegram/bot").json() == {"data": {"username": None}}
+    assert client.get("/api/v1/telegram/bot").json() == {"data": {"username": "Spot_Chat_bot"}}

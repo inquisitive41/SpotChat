@@ -9,13 +9,14 @@ START_MESSAGE = (
     "👋 Добро пожаловать в SpotChat!\n\n"
     "Находите людей рядом, знакомьтесь и общайтесь."
 )
+DEFAULT_BOT_USERNAME = "Spot_Chat_bot"
 OPEN_BUTTON_TEXT = "🚀 Открыть SpotChat"
 INLINE_BUTTON_TEXT = "Открыть SpotChat"
 
 @router.get("/bot")
 async def bot_info():
     """Public: the web client links here when it is opened outside Telegram."""
-    username = os.getenv("TELEGRAM_BOT_USERNAME", "").lstrip("@") or None
+    username = os.getenv("TELEGRAM_BOT_USERNAME", "").lstrip("@") or DEFAULT_BOT_USERNAME
     return {"data": {"username": username}}
 
 @router.post("/webhook", include_in_schema=False)
