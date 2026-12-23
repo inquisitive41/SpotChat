@@ -31,3 +31,18 @@ def test_invalid_or_unset_secret_is_rejected(monkeypatch):
     assert client.post(URL, json=update("/start"), headers={"X-Telegram-Bot-Api-Secret-Token": "x"}).status_code == 403
     monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET")
     assert client.post(URL, json=update("/start"), headers=SECRET).status_code == 403
+
+
+def test_inline_query_offers_web_app_button():
+    body = client.post(URL, json={"update_id": 2, "inline_query": {"id": "42", "query": ""}}, headers=SECRET).json()
+    assert body["method"] == "answerInlineQuery"
+    assert body["inline_query_id"] == "42"
+    assert body["results"] == []
+    assert body["button"]["web_app"]["url"].startswith("https://")
+
+
+def test_bot_username_is_public(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME", "@spot_bot")
+    assert client.get("/api/v1/telegram/bot").json() == {"data": {"username": "spot_bot"}}
+    monkeypatch.delenv("TELEGRAM_BOT_USERNAME")
+    assert client.get("/api/v1/telegram/bot").json() == {"data": {"username": None}}

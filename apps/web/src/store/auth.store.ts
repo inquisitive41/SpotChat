@@ -53,7 +53,8 @@ export const useAuthStore = create<AuthState>((set) => ({
   token: localStorage.getItem('spot_chat_token'),
   user: null,
   isAuthenticated: false,
-  isLoading: false,
+  // authenticate() runs on start; until then neither the app nor the sign-in screen is shown
+  isLoading: true,
   isOutsideTelegram: false,
   error: null,
 

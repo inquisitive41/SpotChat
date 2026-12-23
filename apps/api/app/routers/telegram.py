@@ -9,6 +9,14 @@ START_MESSAGE = (
     "👋 Добро пожаловать в SpotChat!\n\n"
     "Находите людей рядом, знакомьтесь и общайтесь."
 )
+OPEN_BUTTON_TEXT = "🚀 Открыть SpotChat"
+INLINE_BUTTON_TEXT = "Открыть SpotChat"
+
+@router.get("/bot")
+async def bot_info():
+    """Public: the web client links here when it is opened outside Telegram."""
+    username = os.getenv("TELEGRAM_BOT_USERNAME", "").lstrip("@") or None
+    return {"data": {"username": username}}
 
 @router.post("/webhook", include_in_schema=False)
 async def telegram_webhook(
@@ -22,6 +30,20 @@ async def telegram_webhook(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"error": {"code": "WEBHOOK_FORBIDDEN", "message": "Invalid webhook secret"}},
         )
+
+    web_app = {"url": os.getenv("WEB_APP_URL", "https://spotchat.uz/")}
+
+    # Inline mode: "@bot" typed in any chat shows the open button above the results.
+    # Telegram executes the method returned in the webhook response.
+    inline_query = update.get("inline_query")
+    if inline_query:
+        return {
+            "method": "answerInlineQuery",
+            "inline_query_id": inline_query["id"],
+            "results": [],
+            "cache_time": 300,
+            "button": {"text": INLINE_BUTTON_TEXT, "web_app": web_app},
+        }
 
     message = update.get("message") or {}
     chat = message.get("chat") or {}
@@ -37,9 +59,6 @@ async def telegram_webhook(
         "chat_id": chat["id"],
         "text": START_MESSAGE,
         "reply_markup": {
-            "inline_keyboard": [[{
-                "text": "🚀 Открыть SpotChat",
-                "web_app": {"url": os.getenv("WEB_APP_URL", "https://spotchat.uz/")},
-            }]]
+            "inline_keyboard": [[{"text": OPEN_BUTTON_TEXT, "web_app": web_app}]]
         },
     }

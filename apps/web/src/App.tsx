@@ -57,16 +57,7 @@ export default function App() {
   }
 
   if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-tg-bg text-tg-text text-center">
-        <img src="/logo.png" alt="Logo" className="w-16 h-16 object-contain mb-6 grayscale opacity-40" />
-        <div className="text-tg-destructive text-4xl mb-4 font-bold">⚠️</div>
-        <h1 className="text-xl font-bold mb-2">Ошибка авторизации</h1>
-        <p className="text-sm text-tg-hint max-w-xs mx-auto">
-          Не удалось авторизоваться через Telegram Web App. Пожалуйста, запустите приложение внутри Telegram.
-        </p>
-      </div>
-    );
+    return <OpenInTelegram reason="failed" />;
   }
 
   // Determine if onboarding is required
