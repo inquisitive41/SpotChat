@@ -29,3 +29,14 @@ jobs:
           curl -fsS --max-time 20 https://spotchat.uz/api/v1/telegram/notify-status | tee status.json
           echo
           curl -fsS --max-time 20 -o /dev/null -w 'chats/unread без токена: HTTP %{http_code}\n' https://spotchat.uz/api/v1/chats/unread || true
+      - name: Проверить домены
+        run: |
+          for host in spotchat.uz app.spotchat.uz; do
+            echo "== $host"
+            getent hosts "$host" || true
+            curl -sS --max-time 15 -o /dev/null -w "http: %{http_code} -> %{redirect_url}\n" "http://$host/" || true
+            curl -sS --max-time 15 -o /dev/null -w "https: %{http_code}\n" "https://$host/" || true
+            echo | timeout 15 openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null \
+              | openssl x509 -noout -subject -issuer -ext subjectAltName -enddate 2>/dev/null || echo "no certificate for $host"
+            curl -sS --max-time 15 -I "http://$host/" 2>/dev/null | grep -i '^server:' || true
+          done
