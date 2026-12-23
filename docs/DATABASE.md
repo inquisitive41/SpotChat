@@ -61,7 +61,10 @@
 ### 1.8. Модели Чат-системы
 * `Conversation` (`id`, `createdAt`, `updatedAt`)
 * `ConversationParticipant` (`conversationId`, `userId`, PK: composite)
-* `Message` (`id`, `conversationId`, `senderId`, `text`, `createdAt`, `readAt`)
+* `Message` (`id`, `conversationId`, `senderId`, `content`, `createdAt`, `readAt`, `type`, `replyToId`, `editedAt`, `deletedAt`, `deliveredAt`, `updatedAt`, `attachment` JSONB)
+* `MessageReaction` (`messageId`, `userId`, `emoji`, `createdAt`) — одна реакция человека на сообщение
+
+Новые столбцы и таблицы добавляет API при запуске (`app/database/migrations.py`): только `IF NOT EXISTS`, под advisory-блокировкой, с `lock_timeout`. Если обновление схемы не удалось, API не запускается и серверный скрипт возвращает прежний образ.
 
 ---
 

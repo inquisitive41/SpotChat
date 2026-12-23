@@ -1,11 +1,13 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Map, Compass, MessageSquare, Heart, User } from 'lucide-react';
 import { hapticTap } from '../../telegram.js';
+import { useUnreadCount } from '../../hooks/useUnreadCount.js';
 
 export default function TabBar() {
   const navigate = useNavigate();
   const location = useLocation();
   const currentPath = location.pathname;
+  const unread = useUnreadCount();
 
   const tabs = [
     { name: 'Карта', path: '/map', icon: Map },
@@ -33,7 +35,14 @@ export default function TabBar() {
               isActive ? 'text-tg-accent' : 'text-tg-hint hover:text-tg-text'
             }`}
           >
-            <Icon size={20} className={isActive ? 'stroke-[2.5px]' : 'stroke-[2px]'} />
+            <span className="relative">
+              <Icon size={20} className={isActive ? 'stroke-[2.5px]' : 'stroke-[2px]'} />
+              {tab.path === '/chats' && unread > 0 && (
+                <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-tg-destructive text-white text-[10px] font-bold flex items-center justify-center">
+                  {unread > 99 ? '99+' : unread}
+                </span>
+              )}
+            </span>
             <span className="text-[10px] font-bold tracking-tight">{tab.name}</span>
           </button>
         );

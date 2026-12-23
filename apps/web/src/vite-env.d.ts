@@ -29,7 +29,14 @@ interface TelegramWebApp {
   setBottomBarColor(color: string): void;
   showAlert(message: string, callback: () => void): void;
   showConfirm(message: string, callback: (confirmed: boolean) => void): void;
-  HapticFeedback: { impactOccurred(style: 'light' | 'medium' | 'heavy'): void };
+  HapticFeedback: {
+    impactOccurred(style: 'light' | 'medium' | 'heavy'): void;
+    notificationOccurred(type: 'error' | 'success' | 'warning'): void;
+    selectionChanged(): void;
+  };
+  openLink(url: string, options?: { try_instant_view?: boolean }): void;
+  openTelegramLink(url: string): void;
+  downloadFile(params: { url: string; file_name: string }, callback?: (accepted: boolean) => void): void;
   BackButton: {
     show(): void;
     hide(): void;

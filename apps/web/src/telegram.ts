@@ -72,3 +72,48 @@ export function getLocationManager(): Promise<TelegramLocationManager | null> {
     });
   });
 }
+
+export function hapticSuccess() {
+  if (supports('6.1')) webApp?.HapticFeedback.notificationOccurred('success');
+}
+
+export function hapticSelection() {
+  if (supports('6.1')) webApp?.HapticFeedback.selectionChanged();
+}
+
+/** Opens a link from a message: t.me links inside Telegram, others in the browser. */
+export function openExternalLink(url: string) {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return;
+  if (webApp && parsed.hostname === 't.me' && supports('6.1')) {
+    webApp.openTelegramLink(parsed.toString());
+  } else if (webApp && supports('6.1')) {
+    webApp.openLink(parsed.toString());
+  } else {
+    window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+  }
+}
+
+/** Saves a chat file: Telegram's own download dialog where the client has it. */
+export function downloadFile(path: string, fileName: string) {
+  const url = new URL(path, window.location.origin).toString();
+  if (webApp && supports('8.0')) {
+    webApp.downloadFile({ url, file_name: fileName });
+    return;
+  }
+  if (webApp && supports('6.1')) {
+    webApp.openLink(url);
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}

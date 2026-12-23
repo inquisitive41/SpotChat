@@ -86,3 +86,72 @@ body {
 .safe-bottom-24 {
   bottom: calc(6rem + var(--safe-bottom));
 }
+
+/* Chat */
+.msg-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  padding: 0.05em 0.35em;
+  border-radius: 0.35em;
+  background: rgba(127, 127, 127, 0.18);
+}
+.msg-pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8em;
+  margin: 0.25rem 0;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.6rem;
+  background: rgba(127, 127, 127, 0.18);
+  white-space: pre-wrap;
+  overflow-x: auto;
+  user-select: text;
+}
+.spoiler {
+  color: transparent;
+  background: rgba(127, 127, 127, 0.45);
+  border-radius: 0.3em;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.spoiler * {
+  color: transparent !important;
+}
+.typing-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--tg-theme-hint-color);
+  animation: typing-dot 1.2s infinite ease-in-out;
+}
+.typing-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes typing-dot {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.animate-slide-up {
+  animation: slide-up 0.2s ease-out;
+}
+@keyframes slide-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-bounce-once {
+  display: inline-block;
+  animation: bounce-once 0.6s ease-out;
+}
+@keyframes bounce-once {
+  0% { transform: scale(0.4); }
+  60% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}

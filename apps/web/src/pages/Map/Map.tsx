@@ -3,6 +3,7 @@ import { showAlert, showConfirm } from '../../telegram.js';
 import axios from 'axios';
 import VisibilityNotice from '../../components/profile/VisibilityNotice.js';
 import { useStartChat } from '../../hooks/useStartChat.js';
+import WaveBar from '../../components/chat/WaveBar.js';
 import FilterButton from '../../components/filters/FilterButton.js';
 import FilterDrawer from '../../components/filters/FilterDrawer.js';
 import { toQueryParams, useFiltersStore } from '../../store/filters.store.js';
@@ -311,6 +312,9 @@ export default function MapPage() {
               {selectedUser.bio}
             </p>
           )}
+
+          {/* Quick reaction without opening the chat */}
+          <WaveBar key={selectedUser.id} targetUserId={selectedUser.id} />
 
           {/* User Actions footer */}
           <div className="flex space-x-2 pt-1">
